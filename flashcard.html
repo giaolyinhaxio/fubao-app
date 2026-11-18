@@ -18,7 +18,7 @@
 
     <meta name="apple-mobile-web-app-title" content="FuBao">
 
-    <link rel="stylesheet" href="assets/css/style.css?v=49">
+    <link rel="stylesheet" href="assets/css/style.css?v=51">
 
     <link rel="icon" type="image/svg+xml" href="assets/icons/bear-favicon.svg?v=2">
 </head>
@@ -44,8 +44,8 @@
                 Đang tải...
             </h1>
 
-            <span>
-                Chạm vào thẻ để xem nghĩa
+            <span id="flashcardTopicName">
+                Đang tải chủ đề…
             </span>
         </section>
 
@@ -68,6 +68,12 @@
 
             <article class="vocabulary-flashcard" id="flashcard" role="button" tabindex="0"
                 aria-label="Chạm để lật flashcard">
+
+                <button class="edit-vocabulary-button" id="editVocabularyButton" type="button"
+                    aria-label="Chỉnh sửa từ vựng" title="Chỉnh sửa từ vựng">
+                    ✎
+                </button>
+
                 <div class="vocabulary-flashcard-inner">
 
                     <section class="flashcard-face flashcard-front">
@@ -175,6 +181,58 @@
 
     </div>
 
+    <div class="edit-vocabulary-modal" id="editVocabularyModal" hidden>
+
+        <section class="edit-vocabulary-dialog" role="dialog" aria-modal="true" aria-labelledby="editVocabularyTitle">
+
+            <button class="edit-vocabulary-close" id="closeEditVocabularyButton" type="button" aria-label="Đóng">
+                ×
+            </button>
+
+            <h2 id="editVocabularyTitle">
+                Chỉnh sửa từ vựng
+            </h2>
+
+            <form id="editVocabularyForm">
+
+                <label for="editEnglishInput">
+                    Tiếng Anh
+                </label>
+
+                <input id="editEnglishInput" type="text" autocomplete="off" required>
+
+                <label for="editVietnameseInput">
+                    Tiếng Việt
+                </label>
+
+                <textarea id="editVietnameseInput" rows="3"></textarea>
+
+                <label for="editJapaneseInput">
+                    Tiếng Nhật
+                </label>
+
+                <textarea id="editJapaneseInput" rows="3"></textarea>
+
+                <p class="edit-vocabulary-message" id="editVocabularyMessage">
+                </p>
+
+                <div class="edit-vocabulary-actions">
+
+                    <button class="edit-vocabulary-cancel" id="cancelEditVocabularyButton" type="button">
+                        Hủy
+                    </button>
+
+                    <button class="edit-vocabulary-save" id="saveEditVocabularyButton" type="submit">
+                        Lưu thay đổi
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -182,7 +240,7 @@
 
     <script src="assets/js/core/auth-guard.js"></script>
 
-    <script src="assets/js/english/flashcard.js?v=5"></script>
+    <script src="assets/js/english/flashcard.js?v=8"></script>
 
     <script src="assets/js/core/pwa.js"></script>
 

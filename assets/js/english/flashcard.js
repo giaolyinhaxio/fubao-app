@@ -939,3 +939,365 @@ function hienThiLoiTaiDuLieu(
         </section>
     `;
 }
+
+/* =========================
+   CHỈNH SỬA TỪ VỰNG
+========================= */
+
+function layTuVungHienTai() {
+    return vocabularyList[
+        currentVocabularyIndex
+    ] || null;
+}
+
+
+function moFormSuaTuVung() {
+    const vocabulary =
+        layTuVungHienTai();
+
+    const modal =
+        document.getElementById(
+            "editVocabularyModal"
+        );
+
+    if (!vocabulary || !modal) {
+        return;
+    }
+
+
+    document.getElementById(
+        "editEnglishInput"
+    ).value =
+        vocabulary.english || "";
+
+
+    document.getElementById(
+        "editVietnameseInput"
+    ).value =
+        vocabulary.vietnamese || "";
+
+
+    document.getElementById(
+        "editJapaneseInput"
+    ).value =
+        vocabulary.japanese || "";
+
+
+    document.getElementById(
+        "editVocabularyMessage"
+    ).textContent = "";
+
+
+    modal.hidden = false;
+
+
+    setTimeout(
+        function () {
+            document.getElementById(
+                "editEnglishInput"
+            ).focus();
+        },
+        0
+    );
+}
+
+
+function dongFormSuaTuVung() {
+    const modal =
+        document.getElementById(
+            "editVocabularyModal"
+        );
+
+    if (modal) {
+        modal.hidden = true;
+    }
+}
+
+
+async function luuTuVungDaSua(event) {
+    event.preventDefault();
+
+
+    const vocabulary =
+        layTuVungHienTai();
+
+    const saveButton =
+        document.getElementById(
+            "saveEditVocabularyButton"
+        );
+
+    const messageElement =
+        document.getElementById(
+            "editVocabularyMessage"
+        );
+
+
+    if (!vocabulary) {
+        return;
+    }
+
+
+    const english =
+        document.getElementById(
+            "editEnglishInput"
+        ).value.trim();
+
+    const vietnamese =
+        document.getElementById(
+            "editVietnameseInput"
+        ).value.trim();
+
+    const japanese =
+        document.getElementById(
+            "editJapaneseInput"
+        ).value.trim();
+
+
+    if (!english) {
+        messageElement.textContent =
+            "Từ tiếng Anh không được để trống.";
+
+        return;
+    }
+
+
+    saveButton.disabled = true;
+    saveButton.textContent =
+        "Đang lưu…";
+
+    messageElement.textContent = "";
+
+
+    try {
+        const {
+            data,
+            error
+        } = await supabaseClient
+            .from(
+                "english_vocabulary"
+            )
+            .update({
+                english,
+                vietnamese,
+                japanese
+            })
+            .eq(
+                "id",
+                vocabulary.id
+            )
+            .select("id")
+            .maybeSingle();
+
+
+        if (error) {
+            throw error;
+        }
+
+
+        if (!data) {
+            throw new Error(
+                "Không có quyền cập nhật từ này."
+            );
+        }
+
+
+        vocabulary.english =
+            english;
+
+        vocabulary.vietnamese =
+            vietnamese;
+
+        vocabulary.japanese =
+            japanese;
+
+
+        hienThiFlashcard();
+
+        dongFormSuaTuVung();
+    } catch (error) {
+        console.error(
+            "Không lưu được từ vựng:",
+            error
+        );
+
+        messageElement.textContent =
+            error.message ||
+            "Không lưu được thay đổi.";
+    } finally {
+        saveButton.disabled = false;
+        saveButton.textContent =
+            "Lưu thay đổi";
+    }
+}
+
+
+function khoiTaoChinhSuaTuVung() {
+    const editButton =
+        document.getElementById(
+            "editVocabularyButton"
+        );
+
+    const closeButton =
+        document.getElementById(
+            "closeEditVocabularyButton"
+        );
+
+    const cancelButton =
+        document.getElementById(
+            "cancelEditVocabularyButton"
+        );
+
+    const form =
+        document.getElementById(
+            "editVocabularyForm"
+        );
+
+    const modal =
+        document.getElementById(
+            "editVocabularyModal"
+        );
+
+
+    editButton?.addEventListener(
+        "click",
+        function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            moFormSuaTuVung();
+        }
+    );
+
+
+    closeButton?.addEventListener(
+        "click",
+        dongFormSuaTuVung
+    );
+
+
+    cancelButton?.addEventListener(
+        "click",
+        dongFormSuaTuVung
+    );
+
+
+    form?.addEventListener(
+        "submit",
+        luuTuVungDaSua
+    );
+
+
+    modal?.addEventListener(
+        "click",
+        function (event) {
+            if (event.target === modal) {
+                dongFormSuaTuVung();
+            }
+        }
+    );
+
+
+    document.addEventListener(
+        "keydown",
+        function (event) {
+            if (
+                event.key === "Escape" &&
+                modal &&
+                !modal.hidden
+            ) {
+                dongFormSuaTuVung();
+            }
+        }
+    );
+}
+
+
+if (
+    document.readyState ===
+    "loading"
+) {
+    document.addEventListener(
+        "DOMContentLoaded",
+        khoiTaoChinhSuaTuVung
+    );
+} else {
+    khoiTaoChinhSuaTuVung();
+}
+
+/* =========================
+   HIỂN THỊ TÊN CHỦ ĐỀ
+========================= */
+
+async function hienThiTenChuDeFlashcard() {
+    const topicNameElement =
+        document.getElementById(
+            "flashcardTopicName"
+        );
+
+    if (!topicNameElement) {
+        return;
+    }
+
+
+    if (!vocabularyTopicId) {
+        topicNameElement.textContent =
+            "Từ vựng";
+
+        return;
+    }
+
+
+    try {
+        const {
+            data,
+            error
+        } = await supabaseClient
+            .from(
+                "english_vocabulary_topics"
+            )
+            .select("*")
+            .eq(
+                "id",
+                vocabularyTopicId
+            )
+            .maybeSingle();
+
+
+        if (error) {
+            throw error;
+        }
+
+
+        const topicName =
+            data?.name ||
+            data?.title ||
+            data?.topic_name ||
+            data?.topic_title ||
+            "Từ vựng";
+
+
+        topicNameElement.textContent =
+            topicName;
+    } catch (error) {
+        console.error(
+            "Không tải được tên chủ đề:",
+            error
+        );
+
+        topicNameElement.textContent =
+            "Từ vựng";
+    }
+}
+
+
+if (
+    document.readyState ===
+    "loading"
+) {
+    document.addEventListener(
+        "DOMContentLoaded",
+        hienThiTenChuDeFlashcard
+    );
+} else {
+    hienThiTenChuDeFlashcard();
+}

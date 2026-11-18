@@ -38,6 +38,10 @@ let currentStatusFilter =
 
 let totalVocabularyCount = 0;
 
+let vocabularyDangSua = null;
+
+let phanTuVocabularyDangSua = null;
+
 
 document.addEventListener(
     "DOMContentLoaded",
@@ -448,24 +452,135 @@ function taoTheTuVung(
         "Chưa có phiên âm";
 
 
-    const statusBadge =
+    const statusSelect =
         document.createElement(
-            "span"
+            "select"
         );
 
-    statusBadge.className =
-        `vocabulary-status-badge status-${vocabulary.learning_status}`;
+    statusSelect.className =
+        `vocabulary-status-badge vocabulary-status-select status-${vocabulary.learning_status}`;
 
-    statusBadge.textContent =
-        layTenTrangThai(
-            vocabulary.learning_status
-        );
+    statusSelect.setAttribute(
+        "aria-label",
+        `Đổi trạng thái của ${vocabulary.english}`
+    );
+
+
+    const statusOptions = [
+        {
+            value: "new",
+            label: "Chưa học"
+        },
+        {
+            value: "again",
+            label: "Chưa nhớ"
+        },
+        {
+            value: "learning",
+            label: "Hơi nhớ"
+        },
+        {
+            value: "known",
+            label: "Đã nhớ"
+        }
+    ];
+
+
+    statusOptions.forEach(
+        function (statusOption) {
+            const option =
+                document.createElement(
+                    "option"
+                );
+
+            option.value =
+                statusOption.value;
+
+            option.textContent =
+                statusOption.label;
+
+            statusSelect.appendChild(
+                option
+            );
+        }
+    );
+
+
+    statusSelect.value =
+        vocabulary.learning_status ||
+        "new";
+
+
+    statusSelect.addEventListener(
+        "click",
+        function (event) {
+            event.stopPropagation();
+        }
+    );
+
+
+    statusSelect.addEventListener(
+        "change",
+        async function () {
+            const oldStatus =
+                vocabulary.learning_status ||
+                "new";
+
+            const newStatus =
+                statusSelect.value;
+
+
+            statusSelect.disabled = true;
+
+
+            try {
+                await capNhatTrangThaiTuTrongDanhSach(
+                    vocabulary,
+                    newStatus
+                );
+
+
+                vocabulary.learning_status =
+                    newStatus;
+
+
+                capNhatGiaoDienTrangThai(
+                    statusSelect,
+                    newStatus
+                );
+
+
+                if (
+                    currentStatusFilter !==
+                    "all"
+                ) {
+                    await taiDanhSachTrongKho();
+                }
+            } catch (error) {
+                console.error(
+                    "Không đổi được trạng thái:",
+                    error
+                );
+
+                statusSelect.value =
+                    oldStatus;
+
+                alert(
+                    error.message ||
+                    "Không đổi được trạng thái."
+                );
+            } finally {
+                statusSelect.disabled =
+                    false;
+            }
+        }
+    );
 
 
     wordArea.append(
         english,
         ipa,
-        statusBadge
+        statusSelect
     );
 
 
@@ -531,6 +646,25 @@ function taoTheTuVung(
         }
     );
 
+    const editButton =
+        document.createElement(
+            "button"
+        );
+
+    editButton.type =
+        "button";
+
+    editButton.className =
+        "vocabulary-favorite-button vocabulary-list-edit-button";
+
+    editButton.textContent =
+        "✎";
+
+    editButton.setAttribute(
+        "aria-label",
+        `Chỉnh sửa ${vocabulary.english}`
+    );
+
 
     const cardActions =
         document.createElement(
@@ -541,6 +675,7 @@ function taoTheTuVung(
         "vocabulary-list-card-actions";
 
     cardActions.append(
+        editButton,
         favoriteButton,
         speakButton
     );
@@ -586,6 +721,21 @@ function taoTheTuVung(
         japanese
     );
 
+    editButton.addEventListener(
+        "click",
+        function () {
+            moFormSuaTuTrongDanhSach(
+                vocabulary,
+                {
+                    english,
+                    vietnamese,
+                    japanese,
+                    speakButton,
+                    editButton
+                }
+            );
+        }
+    );
 
     card.append(
         heading,
@@ -594,6 +744,170 @@ function taoTheTuVung(
 
 
     return card;
+}
+
+/* =========================
+   ĐỔI TRẠNG THÁI TỪ VỰNG
+========================= */
+
+function capNhatGiaoDienTrangThai(
+    select,
+    status
+) {
+    select.value =
+        status;
+
+    select.className =
+        `vocabulary-status-badge vocabulary-status-select status-${status}`;
+}
+
+
+async function capNhatTrangThaiTuTrongDanhSach(
+    vocabulary,
+    newStatus
+) {
+    const allowedStatuses = [
+        "new",
+        "again",
+        "learning",
+        "known"
+    ];
+
+
+    if (
+        !allowedStatuses.includes(
+            newStatus
+        )
+    ) {
+        throw new Error(
+            "Trạng thái không hợp lệ."
+        );
+    }
+
+
+    const {
+        data: userData,
+        error: userError
+    } = await supabaseClient
+        .auth
+        .getUser();
+
+
+    if (
+        userError ||
+        !userData.user
+    ) {
+        throw new Error(
+            "Không xác định được tài khoản."
+        );
+    }
+
+
+    const {
+        data: currentProgress,
+        error: progressError
+    } = await supabaseClient
+        .from(
+            "vocabulary_progress"
+        )
+        .select(`
+            review_level
+        `)
+        .eq(
+            "user_id",
+            userData.user.id
+        )
+        .eq(
+            "vocabulary_id",
+            vocabulary.id
+        )
+        .maybeSingle();
+
+
+    if (progressError) {
+        throw progressError;
+    }
+
+
+    const now =
+        new Date().toISOString();
+
+    const currentLevel =
+        Number(
+            currentProgress?.review_level
+        ) || 0;
+
+
+    let reviewLevel = 0;
+    let lastReviewedAt = null;
+    let nextReviewAt = null;
+
+
+    if (newStatus === "again") {
+        reviewLevel = 0;
+        lastReviewedAt = now;
+        nextReviewAt = now;
+    }
+
+
+    if (newStatus === "learning") {
+        reviewLevel =
+            Math.min(
+                currentLevel + 1,
+                5
+            );
+
+        lastReviewedAt = now;
+        nextReviewAt = now;
+    }
+
+
+    if (newStatus === "known") {
+        reviewLevel = 5;
+        lastReviewedAt = now;
+        nextReviewAt = null;
+    }
+
+
+    const {
+        error
+    } = await supabaseClient
+        .from(
+            "vocabulary_progress"
+        )
+        .upsert(
+            {
+                user_id:
+                    userData.user.id,
+
+                vocabulary_id:
+                    vocabulary.id,
+
+                status:
+                    newStatus,
+
+                review_level:
+                    reviewLevel,
+
+                last_reviewed_at:
+                    lastReviewedAt,
+
+                next_review_at:
+                    nextReviewAt,
+
+                updated_at:
+                    now
+            },
+            {
+                onConflict:
+                    "user_id,vocabulary_id"
+            }
+        );
+
+
+    if (error) {
+        throw error;
+    }
 }
 
 function layTenTrangThai(
@@ -878,4 +1192,301 @@ function hienThiLoiDanhSach(
         "vocabularyListCount"
     ).textContent =
         "Không thể tải dữ liệu";
+}
+
+/* =========================
+   CHỈNH SỬA TỪ TRONG DANH SÁCH
+========================= */
+
+function moFormSuaTuTrongDanhSach(
+    vocabulary,
+    elements
+) {
+    const modal =
+        document.getElementById(
+            "editVocabularyModal"
+        );
+
+    if (!modal || !vocabulary) {
+        return;
+    }
+
+
+    vocabularyDangSua =
+        vocabulary;
+
+    phanTuVocabularyDangSua =
+        elements;
+
+
+    document.getElementById(
+        "editEnglishInput"
+    ).value =
+        vocabulary.english || "";
+
+
+    document.getElementById(
+        "editVietnameseInput"
+    ).value =
+        vocabulary.vietnamese || "";
+
+
+    document.getElementById(
+        "editJapaneseInput"
+    ).value =
+        vocabulary.japanese || "";
+
+
+    document.getElementById(
+        "editVocabularyMessage"
+    ).textContent = "";
+
+
+    modal.hidden = false;
+
+
+    setTimeout(
+        function () {
+            document.getElementById(
+                "editEnglishInput"
+            ).focus();
+        },
+        0
+    );
+}
+
+
+function dongFormSuaTuTrongDanhSach() {
+    const modal =
+        document.getElementById(
+            "editVocabularyModal"
+        );
+
+    if (modal) {
+        modal.hidden = true;
+    }
+
+    vocabularyDangSua = null;
+    phanTuVocabularyDangSua = null;
+}
+
+
+async function luuTuTrongDanhSach(
+    event
+) {
+    event.preventDefault();
+
+
+    const vocabulary =
+        vocabularyDangSua;
+
+    const elements =
+        phanTuVocabularyDangSua;
+
+    const saveButton =
+        document.getElementById(
+            "saveEditVocabularyButton"
+        );
+
+    const messageElement =
+        document.getElementById(
+            "editVocabularyMessage"
+        );
+
+
+    if (!vocabulary || !elements) {
+        return;
+    }
+
+
+    const english =
+        document.getElementById(
+            "editEnglishInput"
+        ).value.trim();
+
+    const vietnamese =
+        document.getElementById(
+            "editVietnameseInput"
+        ).value.trim();
+
+    const japanese =
+        document.getElementById(
+            "editJapaneseInput"
+        ).value.trim();
+
+
+    if (!english) {
+        messageElement.textContent =
+            "Từ tiếng Anh không được để trống.";
+
+        return;
+    }
+
+
+    saveButton.disabled = true;
+    saveButton.textContent =
+        "Đang lưu…";
+
+    messageElement.textContent = "";
+
+
+    try {
+        const {
+            data,
+            error
+        } = await supabaseClient
+            .from(
+                "english_vocabulary"
+            )
+            .update({
+                english,
+                vietnamese,
+                japanese
+            })
+            .eq(
+                "id",
+                vocabulary.id
+            )
+            .select("id")
+            .maybeSingle();
+
+
+        if (error) {
+            throw error;
+        }
+
+
+        if (!data) {
+            throw new Error(
+                "Không có quyền cập nhật từ này."
+            );
+        }
+
+
+        vocabulary.english =
+            english;
+
+        vocabulary.vietnamese =
+            vietnamese;
+
+        vocabulary.japanese =
+            japanese;
+
+
+        elements.english.textContent =
+            english;
+
+        elements.vietnamese.textContent =
+            vietnamese ||
+            "Chưa có nghĩa tiếng Việt";
+
+        elements.japanese.textContent =
+            japanese ||
+            "日本語の意味はまだありません";
+
+
+        elements.speakButton.setAttribute(
+            "aria-label",
+            `Phát âm ${english}`
+        );
+
+        elements.editButton.setAttribute(
+            "aria-label",
+            `Chỉnh sửa ${english}`
+        );
+
+
+        dongFormSuaTuTrongDanhSach();
+    } catch (error) {
+        console.error(
+            "Không lưu được từ vựng:",
+            error
+        );
+
+        messageElement.textContent =
+            error.message ||
+            "Không lưu được thay đổi.";
+    } finally {
+        saveButton.disabled = false;
+        saveButton.textContent =
+            "Lưu thay đổi";
+    }
+}
+
+
+function khoiTaoSuaTuTrongDanhSach() {
+    const modal =
+        document.getElementById(
+            "editVocabularyModal"
+        );
+
+    const form =
+        document.getElementById(
+            "editVocabularyForm"
+        );
+
+    const closeButton =
+        document.getElementById(
+            "closeEditVocabularyButton"
+        );
+
+    const cancelButton =
+        document.getElementById(
+            "cancelEditVocabularyButton"
+        );
+
+
+    form?.addEventListener(
+        "submit",
+        luuTuTrongDanhSach
+    );
+
+
+    closeButton?.addEventListener(
+        "click",
+        dongFormSuaTuTrongDanhSach
+    );
+
+
+    cancelButton?.addEventListener(
+        "click",
+        dongFormSuaTuTrongDanhSach
+    );
+
+
+    modal?.addEventListener(
+        "click",
+        function (event) {
+            if (event.target === modal) {
+                dongFormSuaTuTrongDanhSach();
+            }
+        }
+    );
+
+
+    document.addEventListener(
+        "keydown",
+        function (event) {
+            if (
+                event.key === "Escape" &&
+                modal &&
+                !modal.hidden
+            ) {
+                dongFormSuaTuTrongDanhSach();
+            }
+        }
+    );
+}
+
+
+if (
+    document.readyState ===
+    "loading"
+) {
+    document.addEventListener(
+        "DOMContentLoaded",
+        khoiTaoSuaTuTrongDanhSach
+    );
+} else {
+    khoiTaoSuaTuTrongDanhSach();
 }

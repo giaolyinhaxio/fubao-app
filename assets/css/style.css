@@ -8824,3 +8824,239 @@ body.modal-open {
         font-size: 14px;
     }
 }
+
+/* =========================
+   SỬA TỪ VỰNG TRÊN FLASHCARD
+========================= */
+
+.vocabulary-flashcard {
+    position: relative;
+}
+
+.edit-vocabulary-button {
+    position: absolute;
+    top: 22px;
+    right: 22px;
+    z-index: 30;
+
+    width: 50px;
+    height: 50px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid rgba(148, 112, 124, 0.2);
+    border-radius: 50%;
+
+    background: rgba(255, 255, 255, 0.82);
+    color: #8f6876;
+
+    font: inherit;
+    font-size: 27px;
+    font-weight: 800;
+    line-height: 1;
+
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(116, 86, 97, 0.12);
+
+    transition:
+        transform 0.2s ease,
+        background-color 0.2s ease;
+}
+
+.edit-vocabulary-button:hover {
+    background: #ffffff;
+    transform: translateY(-2px);
+}
+
+.edit-vocabulary-modal[hidden] {
+    display: none;
+}
+
+.edit-vocabulary-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 24px;
+    background: rgba(73, 53, 61, 0.34);
+    backdrop-filter: blur(8px);
+}
+
+.edit-vocabulary-dialog {
+    position: relative;
+
+    width: min(100%, 560px);
+    padding: 34px;
+
+    border: 1px solid rgba(166, 126, 140, 0.22);
+    border-radius: 30px;
+
+    background: #fffafc;
+    box-shadow: 0 24px 70px rgba(79, 54, 64, 0.2);
+}
+
+.edit-vocabulary-dialog h2 {
+    margin: 0 50px 26px 0;
+    color: #49383f;
+    font-size: 30px;
+}
+
+.edit-vocabulary-dialog form {
+    display: grid;
+    gap: 12px;
+}
+
+.edit-vocabulary-dialog label {
+    margin-top: 7px;
+    color: #826874;
+    font-weight: 800;
+}
+
+.edit-vocabulary-dialog input,
+.edit-vocabulary-dialog textarea {
+    width: 100%;
+    box-sizing: border-box;
+
+    padding: 14px 16px;
+
+    border: 1px solid #e4cfd7;
+    border-radius: 16px;
+    outline: none;
+
+    background: #ffffff;
+    color: #49383f;
+
+    font: inherit;
+    font-size: 17px;
+}
+
+.edit-vocabulary-dialog textarea {
+    resize: vertical;
+}
+
+.edit-vocabulary-dialog input:focus,
+.edit-vocabulary-dialog textarea:focus {
+    border-color: #8cbea7;
+    box-shadow: 0 0 0 4px rgba(140, 190, 167, 0.15);
+}
+
+.edit-vocabulary-close {
+    position: absolute;
+    top: 22px;
+    right: 22px;
+
+    width: 42px;
+    height: 42px;
+
+    border: 0;
+    border-radius: 50%;
+
+    background: #f7e8ed;
+    color: #8d6574;
+
+    font-size: 28px;
+    cursor: pointer;
+}
+
+.edit-vocabulary-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.edit-vocabulary-actions button {
+    min-height: 52px;
+
+    border: 0;
+    border-radius: 17px;
+
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.edit-vocabulary-cancel {
+    background: #f4e8ed;
+    color: #745b65;
+}
+
+.edit-vocabulary-save {
+    background: #83b79f;
+    color: #ffffff;
+}
+
+.edit-vocabulary-actions button:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+.edit-vocabulary-message {
+    min-height: 22px;
+    margin: 4px 0 0;
+
+    color: #c25570;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+@media (max-width: 600px) {
+    .edit-vocabulary-button {
+        top: 16px;
+        right: 16px;
+
+        width: 44px;
+        height: 44px;
+        font-size: 23px;
+    }
+
+    .edit-vocabulary-dialog {
+        padding: 28px 20px 22px;
+        border-radius: 24px;
+    }
+}
+
+.vocabulary-list-edit-button {
+    background: #f7eef2;
+    color: #987481;
+    font-size: 24px;
+    font-weight: 800;
+}
+
+.vocabulary-list-edit-button:hover {
+    background: #f2e3e9;
+    transform: translateY(-2px);
+}
+
+.vocabulary-status-select {
+    width: auto;
+    max-width: 145px;
+
+    margin-top: 10px;
+    padding: 7px 29px 7px 13px;
+
+    border: 0;
+    border-radius: 999px;
+    outline: none;
+
+    font: inherit;
+    font-size: 14px;
+    font-weight: 800;
+
+    cursor: pointer;
+}
+
+.vocabulary-status-select:focus {
+    box-shadow: 0 0 0 4px rgba(132, 184, 159, 0.18);
+}
+
+.vocabulary-status-select:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
