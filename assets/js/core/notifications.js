@@ -122,34 +122,23 @@ function layMuiGioThongBao() {
     return "Asia/Ho_Chi_Minh";
 }
 
-
-/* Lấy số phút báo trước */
-
-function laySoPhutBaoTruoc() {
-    const selectElement =
-        document.getElementById(
-            "notificationMinutesSelect"
-        );
-
-    if (!selectElement) {
-        return 30;
-    }
-
-    return Number(
-        selectElement.value
-    ) || 30;
-}
-
-
 /* Lưu cài đặt vào Supabase */
-
 async function luuCaiDatThongBao(
     userId,
     enabled
 ) {
-    const {
-        error
-    } = await supabaseClient
+    const { data, error: readError } =
+        await supabaseClient
+            .from("notification_settings")
+            .select("minutes_before")
+            .eq("user_id", userId)
+            .maybeSingle();
+
+    if (readError) {
+        throw readError;
+    }
+
+    const { error } = await supabaseClient
         .from("notification_settings")
         .upsert(
             {
@@ -158,7 +147,7 @@ async function luuCaiDatThongBao(
                 enabled: enabled,
 
                 minutes_before:
-                    laySoPhutBaoTruoc(),
+                    data?.minutes_before ?? 30,
 
                 timezone:
                     layMuiGioThongBao(),
@@ -230,7 +219,7 @@ async function luuThietBiThongBao(
 }
 
 
-/* Đổi trạng thái nút bật/tắt */
+/* Đổi trạng thái công tắc */
 
 function capNhatNutThongBao(enabled) {
     const toggleButton =
@@ -247,10 +236,10 @@ function capNhatNutThongBao(enabled) {
         toggleButton.dataset.enabled =
             enabled ? "true" : "false";
 
-        toggleButton.textContent =
-            enabled
-                ? "Tắt thông báo"
-                : "Bật thông báo";
+        toggleButton.setAttribute(
+            "aria-checked",
+            String(enabled)
+        );
     }
 
     if (testButton) {
@@ -324,7 +313,7 @@ async function batThongBao() {
     capNhatNutThongBao(true);
 
     hienThiTrangThaiThongBao(
-        `Đã bật · Báo trước ${laySoPhutBaoTruoc()} phút`,
+        "Thông báo đang bật",
         false
     );
 }
@@ -490,34 +479,32 @@ async function guiThongBaoThu() {
 }
 
 
-/* Lưu lại số phút và múi giờ */
+/* Đồng bộ múi giờ */
 
 async function dongBoCaiDatThongBao() {
     try {
         const user =
             await layNguoiDungThongBao();
 
-        const registration =
-            await navigator.serviceWorker.ready;
+        const { error } =
+            await supabaseClient
+                .from("notification_settings")
+                .update({
+                    timezone:
+                        layMuiGioThongBao(),
 
-        const subscription =
-            await registration.pushManager
-                .getSubscription();
+                    updated_at:
+                        new Date().toISOString()
+                })
+                .eq("user_id", user.id);
 
-        await luuCaiDatThongBao(
-            user.id,
-            Boolean(subscription)
-        );
-
-        if (subscription) {
-            hienThiTrangThaiThongBao(
-                `Đã bật · Báo trước ${laySoPhutBaoTruoc()} phút`,
-                false
-            );
+        if (error) {
+            throw error;
         }
+
     } catch (error) {
         console.error(
-            "Không đồng bộ được cài đặt:",
+            "Không đồng bộ được múi giờ:",
             error
         );
     }
@@ -571,21 +558,6 @@ async function taiCaiDatThongBao() {
             throw error;
         }
 
-        const minutesSelect =
-            document.getElementById(
-                "notificationMinutesSelect"
-            );
-
-        if (
-            minutesSelect &&
-            data?.minutes_before
-        ) {
-            minutesSelect.value =
-                String(
-                    data.minutes_before
-                );
-        }
-
         const registration =
             await navigator.serviceWorker.ready;
 
@@ -600,6 +572,8 @@ async function taiCaiDatThongBao() {
             );
 
         capNhatNutThongBao(isEnabled);
+
+        toggleButton.disabled = false;
 
         hienThiTrangThaiThongBao(
             isEnabled
@@ -636,11 +610,6 @@ document.addEventListener(
                 "testNotificationButton"
             );
 
-        const minutesSelect =
-            document.getElementById(
-                "notificationMinutesSelect"
-            );
-
         const timezoneSelect =
             document.getElementById(
                 "displayTimezoneSelect"
@@ -657,13 +626,6 @@ document.addEventListener(
             testButton.addEventListener(
                 "click",
                 guiThongBaoThu
-            );
-        }
-
-        if (minutesSelect) {
-            minutesSelect.addEventListener(
-                "change",
-                dongBoCaiDatThongBao
             );
         }
 

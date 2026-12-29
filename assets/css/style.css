@@ -9583,3 +9583,146 @@ body.modal-open {
     outline: 2px solid currentColor;
     outline-offset: 2px;
 }
+
+/* ========================================
+   FUBAO - NOTIFICATION SETTINGS
+======================================== */
+
+.notification-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 16px;
+    padding: 14px 0;
+}
+
+.notification-switch-label {
+    font-size: 15px;
+    font-weight: 600;
+    color: #59434f;
+}
+
+
+/* Công tắc thông báo */
+
+.notification-settings-group
+.notification-toggle-button {
+    position: relative;
+
+    display: inline-block;
+    flex: 0 0 50px;
+
+    width: 50px;
+    min-width: 50px;
+    max-width: 50px;
+
+    height: 28px;
+    min-height: 28px;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 999px;
+
+    background: #dfd3d9;
+    box-shadow: none;
+
+    cursor: pointer;
+
+    transition: background 0.2s ease;
+}
+
+
+/* Nút tròn */
+
+.notification-settings-group
+.notification-toggle-button::after {
+    content: "";
+
+    position: absolute;
+
+    top: 3px;
+    left: 3px;
+
+    width: 22px;
+    height: 22px;
+
+    border-radius: 50%;
+
+    background: #ffffff;
+
+    box-shadow:
+        0 2px 5px rgba(0, 0, 0, 0.12);
+
+    transition: transform 0.2s ease;
+}
+
+
+/* Trạng thái bật */
+
+.notification-settings-group
+.notification-toggle-button[data-enabled="true"] {
+    background: #83b59e;
+}
+
+.notification-settings-group
+.notification-toggle-button[data-enabled="true"]::after {
+    transform: translateX(22px);
+}
+
+
+/* Trạng thái đang xử lý */
+
+.notification-settings-group
+.notification-toggle-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.notification-settings-group
+.notification-toggle-button:focus-visible {
+    outline: 2px solid #83b59e;
+    outline-offset: 3px;
+}
+
+
+/* Nút gửi thông báo thử */
+
+.notification-settings-group
+.test-notification-button {
+    display: block;
+
+    width: 100%;
+    min-height: 44px;
+
+    margin-top: 4px;
+    padding: 12px 16px;
+
+    border: 1px solid #dce9ef;
+    border-radius: 14px;
+
+    background: #edf5f8;
+    color: #648b9e;
+
+    font-size: 14px;
+    font-weight: 600;
+}
+
+
+/* Trạng thái thông báo */
+
+.notification-settings-group
+.notification-status {
+    margin-top: 12px;
+
+    font-size: 12px;
+    font-weight: 600;
+
+    color: #759685;
+}
+
+.notification-settings-group
+.notification-status.error {
+    color: #c94d70;
+}

@@ -18,7 +18,7 @@
 
     <meta name="apple-mobile-web-app-title" content="FuBao">
 
-    <link rel="stylesheet" href="assets/css/style.css?v=60">
+    <link rel="stylesheet" href="assets/css/style.css?v=65">
 
     <link rel="icon" type="image/svg+xml" href="assets/icons/bear-favicon.svg?v=2">
 </head>
@@ -205,47 +205,21 @@
 
                 </div>
 
+                <div class="notification-switch-row">
 
-                <label class="notification-setting-label" for="notificationMinutesSelect">
-                    Thông báo trước
-                </label>
+                    <span class="notification-switch-label">
+                        Nhận thông báo
+                    </span>
 
-                <select id="notificationMinutesSelect" aria-label="Chọn thời gian thông báo trước">
-                    <option value="5">
-                        5 phút
-                    </option>
-
-                    <option value="10">
-                        10 phút
-                    </option>
-
-                    <option value="15">
-                        15 phút
-                    </option>
-
-                    <option value="30" selected>
-                        30 phút
-                    </option>
-
-                    <option value="60">
-                        60 phút
-                    </option>
-                </select>
-
-
-                <div class="notification-action-row">
-
-                    <button class="notification-toggle-button" id="notificationToggleButton" type="button"
-                        data-enabled="false">
-                        Bật thông báo
-                    </button>
-
-                    <button class="test-notification-button" id="testNotificationButton" type="button" disabled>
-                        Gửi thông báo thử
+                    <button class="notification-toggle-button" id="notificationToggleButton" type="button" role="switch"
+                        aria-label="Nhận thông báo" aria-checked="false" data-enabled="false" disabled>
                     </button>
 
                 </div>
 
+                <button class="test-notification-button" id="testNotificationButton" type="button" disabled>
+                    Gửi thông báo thử
+                </button>
 
                 <p class="notification-status" id="notificationStatus">
                     Thông báo đang tắt
@@ -276,7 +250,7 @@
     <script src="assets/js/core/supabase-config.js"></script>
     <script src="assets/js/core/auth-guard.js"></script>
     <script src="assets/js/core/app.js?v=29"></script>
-    <script src="assets/js/core/notifications.js?v=2"></script>
+    <script src="assets/js/core/notifications.js?v=3"></script>
     <script src="assets/js/core/pwa.js"></script>
 </body>
 
