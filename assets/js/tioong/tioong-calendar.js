@@ -17,13 +17,24 @@
     event: "Sự kiện",
   };
 
+  const CALENDAR_OWNER_NAMES = {
+    tioong: "TiOong",
+    diquy: "DiQuy",
+    poquy: "PoQuy",
+  };
+
   const state = {
     userId: null,
+    memberKey: null,
+    calendarOwner: null,
+    members: {},
+    requestId: 0,
     view: "month",
     selectedDate: getTodayKey(),
     currentMonth: null,
     currentWeekStart: null,
     events: [],
+    eventReadOnly: false,
   };
 
   const elements = {};
@@ -57,11 +68,66 @@
     }
 
     state.userId = data.user.id;
-    await refreshCalendar();
+
+    try {
+      await loadCalendarMembers();
+
+      state.calendarOwner = state.memberKey;
+
+      updateCalendarOwnerUI();
+
+      await refreshCalendar();
+    } catch (error) {
+      console.error(error);
+
+      showPageError(
+        error.message ||
+        "Không thể xác định tài khoản lịch."
+      );
+    }
+  }
+
+  async function loadCalendarMembers() {
+    const { data, error } = await database
+      .from("calendar_members")
+      .select("user_id, member_key");
+
+    if (error) {
+      throw error;
+    }
+
+    state.members = {};
+
+    (data || []).forEach((member) => {
+      state.members[member.member_key] =
+        member.user_id;
+
+      if (member.user_id === state.userId) {
+        state.memberKey = member.member_key;
+      }
+    });
+
+    if (!state.memberKey) {
+      throw new Error(
+        "Tài khoản chưa được đăng ký thời gian biểu."
+      );
+    }
+
+    if (
+      !state.members.tioong ||
+      !state.members.diquy
+    ) {
+      throw new Error(
+        "Chưa xác định đủ hai thành viên."
+      );
+    }
   }
 
   function collectElements() {
     const ids = [
+      "calendarEventOwner",
+      "calendarOwnerSelect",
+      "calendarOwnerLabel",
       "calendarPreviousButton",
       "calendarNextButton",
       "calendarPeriodLabel",
@@ -106,6 +172,33 @@
   }
 
   function bindEvents() {
+
+    elements.calendarOwnerSelect.addEventListener(
+      "change",
+      async () => {
+        if (!state.memberKey) {
+          return;
+        }
+
+        const owner =
+          elements.calendarOwnerSelect.value;
+
+        if (
+          !Object.hasOwn(
+            CALENDAR_OWNER_NAMES,
+            owner
+          )
+        ) {
+          return;
+        }
+
+        state.calendarOwner = owner;
+
+        updateCalendarOwnerUI();
+
+        await refreshCalendar();
+      }
+    );
     elements.calendarPreviousButton.addEventListener("click", () => {
       if (state.view === "month") {
         state.currentMonth = makeDate(
@@ -218,38 +311,90 @@
     });
   }
 
+  function updateCalendarOwnerUI() {
+    const owner = state.calendarOwner;
+
+    elements.calendarOwnerLabel.textContent =
+      CALENDAR_OWNER_NAMES[owner];
+
+    elements.calendarOwnerLabel.className =
+      `calendar-owner-label owner-${owner}`;
+
+    elements.calendarOwnerSelect.value =
+      owner;
+
+    elements.calendarOwnerSelect.className =
+      `calendar-owner-select owner-${owner}`;
+
+    elements.calendarOwnerSelect.disabled =
+      false;
+
+    elements.calendarAddEventButton.hidden =
+      owner !== "poquy" &&
+      owner !== state.memberKey;
+  }
+
   async function refreshCalendar() {
-    if (!state.userId) {
+    if (
+      !state.userId ||
+      !state.calendarOwner
+    ) {
       return;
     }
 
+    const requestId = ++state.requestId;
+
     setCalendarLoading(true);
 
-    const { startKey, endKey } = getVisibleRange();
+    state.events = [];
+    renderCalendar();
+
+    const { startKey, endKey } =
+      getVisibleRange();
+
+    const ownerIds =
+      state.calendarOwner === "poquy"
+        ? [
+          state.members.tioong,
+          state.members.diquy,
+        ]
+        : [
+          state.members[state.calendarOwner],
+        ];
 
     const { data, error } = await database
       .from("tioong_events")
       .select("*")
-      .eq("user_id", state.userId)
+      .in("user_id", ownerIds)
       .gte("event_date", startKey)
       .lte("event_date", endKey)
-      .order("event_date", { ascending: true })
+      .order("event_date", {
+        ascending: true,
+      })
       .order("start_time", {
         ascending: true,
         nullsFirst: true,
       });
 
+    if (requestId !== state.requestId) {
+      return;
+    }
+
     setCalendarLoading(false);
 
     if (error) {
       console.error(error);
+
       showPageError(
-        error.message || "Không thể tải thời gian biểu."
+        error.message ||
+        "Không thể tải thời gian biểu."
       );
+
       return;
     }
 
     state.events = data || [];
+
     renderCalendar();
   }
 
@@ -316,6 +461,24 @@
       `${formatShortDate(endDate, true)}`;
   }
 
+  function getEventOwner(eventItem) {
+    if (
+      eventItem.user_id ===
+      state.members.tioong
+    ) {
+      return "tioong";
+    }
+
+    if (
+      eventItem.user_id ===
+      state.members.diquy
+    ) {
+      return "diquy";
+    }
+
+    return "unknown";
+  }
+
   function renderMonthView() {
     elements.calendarMonthGrid.replaceChildren();
 
@@ -363,7 +526,7 @@
           const dot = document.createElement("span");
 
           dot.className =
-            `calendar-event-dot category-${eventItem.category}`;
+            `calendar-event-dot owner-${getEventOwner(eventItem)}`;
 
           indicators.appendChild(dot);
         });
@@ -497,8 +660,11 @@
 
     button.type = "button";
 
+    const owner =
+      getEventOwner(eventItem);
+
     button.className =
-      `calendar-event-card category-${eventItem.category}`;
+      `calendar-event-card category-${eventItem.category} owner-${owner}`;
 
     button.classList.toggle("compact", compact);
 
@@ -516,8 +682,18 @@
     const category = document.createElement("span");
     category.className = "calendar-event-category";
 
+    const categoryName =
+      CATEGORY_NAMES[eventItem.category] ||
+      "Sự kiện";
+
+    const ownerName =
+      CALENDAR_OWNER_NAMES[owner] ||
+      "";
+
     category.textContent =
-      CATEGORY_NAMES[eventItem.category] || "Sự kiện";
+      state.calendarOwner === "poquy"
+        ? `${ownerName} · ${categoryName}`
+        : categoryName;
 
     button.append(time, title, category);
 
@@ -532,9 +708,22 @@
     elements.calendarEventForm.reset();
     setFormMessage("");
 
+    const owner = eventItem
+      ? getEventOwner(eventItem)
+      : state.memberKey;
+
+    state.eventReadOnly = eventItem
+      ? eventItem.user_id !== state.userId
+      : false;
+
+    elements.calendarEventOwner.value =
+      owner;
+
     if (eventItem) {
       elements.calendarEventModalTitle.textContent =
-        "Sửa lịch";
+        state.eventReadOnly
+          ? "Chi tiết lịch"
+          : "Sửa lịch";
 
       elements.calendarEventId.value =
         eventItem.id;
@@ -565,7 +754,8 @@
       elements.calendarEventNote.value =
         eventItem.note || "";
 
-      elements.calendarDeleteEventButton.hidden = false;
+      elements.calendarDeleteEventButton.hidden =
+        state.eventReadOnly;
     } else {
       elements.calendarEventModalTitle.textContent =
         "Thêm lịch";
@@ -587,7 +777,7 @@
       elements.calendarDeleteEventButton.hidden = true;
     }
 
-    updateTimeFields();
+    updateEventFormPermissions();
 
     elements.calendarEventModal.hidden = false;
 
@@ -598,6 +788,36 @@
     window.setTimeout(() => {
       elements.calendarEventTitle.focus();
     }, 50);
+  }
+
+  function updateEventFormPermissions() {
+    const readOnly = state.eventReadOnly;
+
+    const fields = [
+      elements.calendarEventTitle,
+      elements.calendarEventDate,
+      elements.calendarEventAllDay,
+      elements.calendarEventStartTime,
+      elements.calendarEventEndTime,
+      elements.calendarEventCategory,
+      elements.calendarEventReminder,
+      elements.calendarEventNote,
+    ];
+
+    fields.forEach((field) => {
+      field.disabled = readOnly;
+    });
+
+    elements.calendarEventOwner.disabled = true;
+
+    elements.calendarSaveEventButton.hidden =
+      readOnly;
+
+    elements.calendarDeleteEventButton.hidden =
+      readOnly ||
+      !elements.calendarEventId.value;
+
+    updateTimeFields();
   }
 
   function closeEventModal() {
@@ -614,17 +834,30 @@
     const allDay =
       elements.calendarEventAllDay.checked;
 
+    const disabled =
+      allDay || state.eventReadOnly;
+
     elements.calendarEventTimeFields.classList.toggle(
       "disabled",
       allDay
     );
 
-    elements.calendarEventStartTime.disabled = allDay;
-    elements.calendarEventEndTime.disabled = allDay;
+    elements.calendarEventStartTime.disabled =
+      disabled;
+
+    elements.calendarEventEndTime.disabled =
+      disabled;
   }
 
   async function saveEvent(event) {
     event.preventDefault();
+
+    if (
+      state.eventReadOnly ||
+      !state.memberKey
+    ) {
+      return;
+    }
 
     const title =
       elements.calendarEventTitle.value.trim();
@@ -742,6 +975,12 @@
   }
 
   async function deleteEvent() {
+    if (
+      state.eventReadOnly ||
+      !state.memberKey
+    ) {
+      return;
+    }
     const eventId =
       elements.calendarEventId.value;
 

@@ -1,12 +1,10 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
   <meta charset="UTF-8">
 
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1.0, viewport-fit=cover"
-  >
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
   <meta name="theme-color" content="#fff3f7">
   <title>Thời gian biểu | FuBao</title>
@@ -17,7 +15,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="FuBao">
 
-  <link rel="stylesheet" href="assets/css/style.css?v=59">
+  <link rel="stylesheet" href="assets/css/style.css?v=64">
 
   <link rel="icon" type="image/svg+xml" href="assets/icons/bear-favicon.svg?v=2">
 </head>
@@ -26,83 +24,69 @@
   <div class="app-container sub-page-container">
 
     <!-- Đầu trang -->
-    <header class="sub-page-header">
-      <a class="back-button" href="tioong.html">
+    <header class="sub-page-header calendar-page-header">
+
+      <a class="back-button" href="index.html">
         <span>‹</span>
-        TiOong
+        FuBao
       </a>
+
+      <select id="calendarOwnerSelect" class="calendar-owner-select" aria-label="Chọn thời gian biểu" disabled>
+        <option value="tioong">TiOong</option>
+        <option value="diquy">DiQuy</option>
+        <option value="poquy">PoQuy</option>
+      </select>
+
     </header>
 
     <!-- Tiêu đề -->
     <section class="calendar-heading">
-      <p class="calendar-heading-label">TIOONG</p>
+      <p class="calendar-heading-label">FUBAO</p>
+
       <h1>Thời gian biểu</h1>
-      <p>Ghi lại lịch học, công việc và sự kiện</p>
+
+      <p id="calendarOwnerLabel" class="calendar-owner-label">
+        Đang tải...
+      </p>
     </section>
 
     <!-- Thanh điều khiển -->
     <section class="calendar-controls">
       <div class="calendar-navigation">
-        <button
-          id="calendarPreviousButton"
-          class="calendar-navigation-button"
-          type="button"
-          aria-label="Thời gian trước"
-        >
+        <button id="calendarPreviousButton" class="calendar-navigation-button" type="button"
+          aria-label="Thời gian trước">
           ‹
         </button>
 
-        <div
-          id="calendarPeriodLabel"
-          class="calendar-period-label"
-        >
+        <div id="calendarPeriodLabel" class="calendar-period-label">
           Đang tải...
         </div>
 
-        <button
-          id="calendarNextButton"
-          class="calendar-navigation-button"
-          type="button"
-          aria-label="Thời gian tiếp theo"
-        >
+        <button id="calendarNextButton" class="calendar-navigation-button" type="button"
+          aria-label="Thời gian tiếp theo">
           ›
         </button>
       </div>
 
       <div class="calendar-view-controls">
         <div class="calendar-view-switch">
-          <button
-            class="calendar-view-button active"
-            type="button"
-            data-calendar-view="month"
-          >
+          <button class="calendar-view-button active" type="button" data-calendar-view="month">
             Tháng
           </button>
 
-          <button
-            class="calendar-view-button"
-            type="button"
-            data-calendar-view="week"
-          >
+          <button class="calendar-view-button" type="button" data-calendar-view="week">
             Tuần
           </button>
         </div>
 
-        <button
-          id="calendarTodayButton"
-          class="calendar-today-button"
-          type="button"
-        >
+        <button id="calendarTodayButton" class="calendar-today-button" type="button">
           Hôm nay
         </button>
       </div>
     </section>
 
     <!-- Lịch tháng -->
-    <section
-      id="calendarMonthView"
-      class="calendar-month-view"
-    >
+    <section id="calendarMonthView" class="calendar-month-view">
       <div class="calendar-weekday-row">
         <span>T2</span>
         <span>T3</span>
@@ -113,22 +97,12 @@
         <span>CN</span>
       </div>
 
-      <div
-        id="calendarMonthGrid"
-        class="calendar-month-grid"
-      ></div>
+      <div id="calendarMonthGrid" class="calendar-month-grid"></div>
     </section>
 
     <!-- Lịch tuần -->
-    <section
-      id="calendarWeekView"
-      class="calendar-week-view"
-      hidden
-    >
-      <div
-        id="calendarWeekList"
-        class="calendar-week-list"
-      ></div>
+    <section id="calendarWeekView" class="calendar-week-view" hidden>
+      <div id="calendarWeekList" class="calendar-week-list"></div>
     </section>
 
     <!-- Lịch của ngày đang chọn -->
@@ -142,24 +116,14 @@
           </h2>
         </div>
 
-        <button
-          id="calendarAddEventButton"
-          class="calendar-add-event-button"
-          type="button"
-        >
+        <button id="calendarAddEventButton" class="calendar-add-event-button" type="button">
           + Thêm lịch
         </button>
       </div>
 
-      <div
-        id="calendarSelectedDayEvents"
-        class="calendar-event-list"
-      ></div>
+      <div id="calendarSelectedDayEvents" class="calendar-event-list"></div>
 
-      <div
-        id="calendarEmptyState"
-        class="calendar-empty-state"
-      >
+      <div id="calendarEmptyState" class="calendar-empty-state">
         <span class="calendar-empty-icon">📅</span>
         <h3>Ngày này chưa có lịch</h3>
         <p>Nhấn “Thêm lịch” để tạo ghi chú mới.</p>
@@ -168,100 +132,70 @@
   </div>
 
   <!-- Cửa sổ thêm và sửa lịch -->
-  <div
-    id="calendarEventModal"
-    class="calendar-event-modal"
-    hidden
-  >
-    <div
-      class="calendar-event-modal-backdrop"
-      data-calendar-close-modal
-    ></div>
+  <div id="calendarEventModal" class="calendar-event-modal" hidden>
+    <div class="calendar-event-modal-backdrop" data-calendar-close-modal></div>
 
-    <section
-      class="calendar-event-modal-content"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="calendarEventModalTitle"
-    >
+    <section class="calendar-event-modal-content" role="dialog" aria-modal="true"
+      aria-labelledby="calendarEventModalTitle">
       <div class="calendar-event-modal-handle"></div>
 
       <header class="calendar-event-modal-header">
         <div>
-          <p class="calendar-event-modal-label">TIOONG</p>
+          <p class="calendar-event-modal-label">FUBAO</p>
 
           <h2 id="calendarEventModalTitle">
             Thêm lịch
           </h2>
         </div>
 
-        <button
-          class="calendar-event-modal-close"
-          type="button"
-          aria-label="Đóng"
-          data-calendar-close-modal
-        >
+        <button class="calendar-event-modal-close" type="button" aria-label="Đóng" data-calendar-close-modal>
           ×
         </button>
       </header>
 
       <form id="calendarEventForm">
-        <input
-          id="calendarEventId"
-          type="hidden"
-        >
+        <input id="calendarEventId" type="hidden">
+
+        <div class="calendar-form-field">
+          <label for="calendarEventOwner">
+            Người thực hiện
+          </label>
+
+          <select id="calendarEventOwner" disabled>
+            <option value="tioong">TiOong</option>
+            <option value="diquy">DiQuy</option>
+          </select>
+        </div>
 
         <label class="calendar-form-field">
           <span>Tên lịch</span>
 
-          <input
-            id="calendarEventTitle"
-            type="text"
-            maxlength="120"
-            placeholder="Ví dụ: Học tiếng Nhật"
-            required
-          >
+          <input id="calendarEventTitle" type="text" maxlength="120" placeholder="Ví dụ: Học tiếng Nhật" required>
         </label>
 
         <label class="calendar-form-field">
           <span>Ngày</span>
 
-          <input
-            id="calendarEventDate"
-            type="date"
-            required
-          >
+          <input id="calendarEventDate" type="date" required>
         </label>
 
         <label class="calendar-checkbox-field">
-          <input
-            id="calendarEventAllDay"
-            type="checkbox"
-          >
+          <input id="calendarEventAllDay" type="checkbox">
 
           <span>Cả ngày</span>
         </label>
 
-        <div
-          id="calendarEventTimeFields"
-          class="calendar-time-fields"
-        >
+        <div id="calendarEventTimeFields" class="calendar-time-fields">
           <label class="calendar-form-field">
             <span>Bắt đầu</span>
 
-            <input
-              id="calendarEventStartTime"
-              type="time"
-            >
+            <input id="calendarEventStartTime" type="time">
           </label>
 
           <label class="calendar-form-field">
             <span>Kết thúc</span>
 
-            <input
-              id="calendarEventEndTime"
-              type="time"
-            >
+            <input id="calendarEventEndTime" type="time">
           </label>
         </div>
 
@@ -293,43 +227,21 @@
         <label class="calendar-form-field">
           <span>Ghi chú</span>
 
-          <textarea
-            id="calendarEventNote"
-            rows="4"
-            maxlength="500"
-            placeholder="Nội dung cần ghi nhớ..."
-          ></textarea>
+          <textarea id="calendarEventNote" rows="4" maxlength="500" placeholder="Nội dung cần ghi nhớ..."></textarea>
         </label>
 
-        <p
-          id="calendarEventFormMessage"
-          class="calendar-form-message"
-          aria-live="polite"
-        ></p>
+        <p id="calendarEventFormMessage" class="calendar-form-message" aria-live="polite"></p>
 
         <div class="calendar-form-actions">
-          <button
-            id="calendarDeleteEventButton"
-            class="calendar-delete-event-button"
-            type="button"
-            hidden
-          >
+          <button id="calendarDeleteEventButton" class="calendar-delete-event-button" type="button" hidden>
             Xóa lịch
           </button>
 
-          <button
-            class="calendar-cancel-button"
-            type="button"
-            data-calendar-close-modal
-          >
+          <button class="calendar-cancel-button" type="button" data-calendar-close-modal>
             Hủy
           </button>
 
-          <button
-            id="calendarSaveEventButton"
-            class="calendar-save-event-button"
-            type="submit"
-          >
+          <button id="calendarSaveEventButton" class="calendar-save-event-button" type="submit">
             Lưu lịch
           </button>
         </div>
@@ -342,6 +254,7 @@
   <script src="assets/js/core/auth-guard.js"></script>
   <script src="assets/js/core/pwa.js"></script>
   <script src="assets/js/core/app.js?v=26"></script>
-  <script src="assets/js/tioong/tioong-calendar.js?v=2"></script>
+  <script src="assets/js/tioong/tioong-calendar.js?v=6"></script>
 </body>
+
 </html>
