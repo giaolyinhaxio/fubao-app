@@ -700,23 +700,70 @@
       ['calendarEventColor', elements.calendarEventCategory.closest('label')],
       ['recurringColor', elements.recurringCategory.closest('label')],
     ]) {
-      const label = document.createElement('label');
-      label.className =
-        id === 'calendarEventColor' ? 'calendar-form-field' : '';
+      const field = document.createElement('div');
+      field.className = 'calendar-form-field calendar-color-field';
 
-      const text = document.createElement('span');
-      text.textContent = 'Màu lịch';
+      const title = document.createElement('span');
+      title.id = `${id}Label`;
+      title.textContent = 'Màu sắc';
 
       const select = document.createElement('select');
       select.id = id;
+      select.hidden = true;
 
-      for (const [value, [name]] of Object.entries(CALENDAR_COLORS)) {
+      const palette = document.createElement('div');
+      palette.className = 'calendar-color-palette';
+      palette.setAttribute('role', 'radiogroup');
+      palette.setAttribute('aria-labelledby', title.id);
+
+      for (const [value, [name, background, accent]] of Object.entries(CALENDAR_COLORS)) {
         select.add(new Option(name, value));
+
+        const swatch = document.createElement('label');
+        swatch.className = 'calendar-color-swatch';
+        swatch.title = name;
+        swatch.style.setProperty('--swatch-color', background);
+        swatch.style.setProperty('--swatch-border', accent);
+
+        const radio = document.createElement('input');
+        radio.type = 'radio';
+        radio.name = `${id}Palette`;
+        radio.value = value;
+        radio.setAttribute('aria-label', name);
+
+        radio.addEventListener('change', () => {
+          if (radio.checked && !select.disabled) {
+            select.value = value;
+          }
+        });
+
+        const chip = document.createElement('span');
+        chip.className = 'calendar-color-chip';
+        chip.setAttribute('aria-hidden', 'true');
+
+        swatch.append(radio, chip);
+        palette.append(swatch);
       }
 
-      label.append(text, select);
-      anchor.after(label);
+      field.append(title, select, palette);
+      anchor.after(field);
       elements[id] = select;
+    }
+
+    syncCalendarColors();
+  }
+
+  function syncCalendarColors() {
+    for (const id of ['calendarEventColor', 'recurringColor']) {
+      const select = elements[id];
+      if (!select) continue;
+
+      select.parentElement
+        .querySelectorAll('input[type="radio"]')
+        .forEach(radio => {
+          radio.checked = radio.value === (select.value || 'mint');
+          radio.disabled = select.disabled;
+        });
     }
   }
 
@@ -1048,6 +1095,7 @@
     }
 
     updateEventFormPermissions();
+    syncCalendarColors();
     syncWorkShift();
 
     const occurrence = recurringState.occurrence;
@@ -1780,6 +1828,7 @@
     elements.recurringReminder.value = rule?.reminder_minutes == null ? '' : String(rule.reminder_minutes);
     elements.recurringNote.value = rule?.note || '';
     elements.recurringColor.value = rule?.color || 'mint';
+    syncCalendarColors();
     form.querySelectorAll('[name="recurringWeekday"]').forEach(input => {
       input.checked = (rule?.weekdays || [1, 2, 3, 4, 5]).map(Number).includes(Number(input.value));
     });
