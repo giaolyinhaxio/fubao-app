@@ -45,6 +45,7 @@
     await window.fubaoTimezoneReady;
     state.selectedDate = getTodayKey();
     collectElements();
+    setupCalendarColors();
     bindEvents();
     bindCalendarPageTools();
     window.addEventListener('fubao-timezone-change', () => {
@@ -549,6 +550,9 @@
           dot.className =
             `calendar-event-dot owner-${getEventOwner(eventItem)}`;
 
+          dot.style.backgroundColor =
+            (CALENDAR_COLORS[eventItem.color] || CALENDAR_COLORS.mint)[2];
+
           indicators.appendChild(dot);
         });
 
@@ -680,6 +684,161 @@
 
   }
 
+  const CALENDAR_COLORS = {
+    mint: ['Xanh mint', '#eaf6ef', '#78ac91'],
+    pink: ['Hồng pastel', '#fcebf2', '#cc7c9f'],
+    lavender: ['Tím lavender', '#f1edfb', '#a08bc5'],
+    sky: ['Xanh trời', '#eaf3fc', '#7ca6cd'],
+    cream: ['Vàng kem', '#fff7df', '#c4a35b'],
+    peach: ['Cam đào', '#fff0e6', '#cf9776'],
+  };
+
+  const completionPending = new Set();
+
+  function setupCalendarColors() {
+    for (const [id, anchor] of [
+      ['calendarEventColor', elements.calendarEventCategory.closest('label')],
+      ['recurringColor', elements.recurringCategory.closest('label')],
+    ]) {
+      const label = document.createElement('label');
+      label.className =
+        id === 'calendarEventColor' ? 'calendar-form-field' : '';
+
+      const text = document.createElement('span');
+      text.textContent = 'Màu lịch';
+
+      const select = document.createElement('select');
+      select.id = id;
+
+      for (const [value, [name]] of Object.entries(CALENDAR_COLORS)) {
+        select.add(new Option(name, value));
+      }
+
+      label.append(text, select);
+      anchor.after(label);
+      elements[id] = select;
+    }
+  }
+
+  function applyCalendarColor(node, color) {
+    const [, background, accent] =
+      CALENDAR_COLORS[color] || CALENDAR_COLORS.mint;
+
+    node.style.backgroundColor = background;
+    node.style.borderLeftColor = accent;
+    node.style.setProperty('--calendar-accent', accent);
+  }
+
+  function withCompletionButton(card, eventItem) {
+    const source = eventItem._sourceEvent || eventItem;
+    const key = `${source.user_id}:${source.id}`;
+
+    const row = document.createElement('div');
+    row.className = 'calendar-completion-row';
+    row.classList.toggle('is-completed', source.is_completed === true);
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'calendar-complete-button';
+    toggle.textContent = source.is_completed ? '✓' : '○';
+
+    toggle.setAttribute(
+      'aria-pressed',
+      String(source.is_completed === true)
+    );
+    toggle.setAttribute(
+      'aria-label',
+      source.is_completed ? 'Bỏ hoàn thành' : 'Đánh dấu hoàn thành'
+    );
+
+    toggle.disabled =
+      source.user_id !== state.userId || completionPending.has(key);
+
+    toggle.addEventListener(
+      'click',
+      () => toggleCalendarCompletion(source)
+    );
+
+    row.append(card, toggle);
+    return row;
+  }
+
+  async function toggleCalendarCompletion(item) {
+    const key = `${item.user_id}:${item.id}`;
+
+    if (item.user_id !== state.userId || completionPending.has(key)) {
+      return;
+    }
+
+    const previous = item.is_completed === true;
+    const next = !previous;
+
+    const display = value => {
+      item.is_completed = value;
+
+      state.events.forEach(event => {
+        if (event.id === item.id && event.user_id === item.user_id) {
+          event.is_completed = value;
+          if (event._sourceEvent) {
+            event._sourceEvent.is_completed = value;
+          }
+        }
+      });
+
+      renderCalendar();
+    };
+
+    completionPending.add(key);
+    display(next);
+
+    try {
+      let result;
+
+      if (item._rule) {
+        result = await database
+          .from('calendar_recurring_exceptions')
+          .upsert({
+            rule_id: item._rule.id,
+            user_id: state.userId,
+            occurrence_date: item.event_date,
+            cancelled: false,
+            title: item.title,
+            note: item.note || '',
+            category: item.category,
+            start_time: item.start_time,
+            end_time: item.end_time,
+            timezone: item.timezone,
+            reminder_minutes: item.reminder_minutes,
+            color: item.color || 'mint',
+            is_completed: next,
+            updated_at: new Date().toISOString(),
+          }, {
+            onConflict: 'rule_id,occurrence_date',
+          })
+          .select('rule_id');
+      } else {
+        result = await database
+          .from('tioong_events')
+          .update({ is_completed: next })
+          .eq('id', item.id)
+          .eq('user_id', state.userId)
+          .select('id');
+      }
+
+      if (result.error) throw result.error;
+
+      if (!result.data?.length) {
+        throw new Error('Không tìm thấy lịch để cập nhật.');
+      }
+    } catch (error) {
+      display(previous);
+      window.alert(error.message || 'Không lưu được trạng thái hoàn thành.');
+    } finally {
+      completionPending.delete(key);
+      renderCalendar();
+    }
+  }
+
   function createEventCard(eventItem, compact) {
     const button = document.createElement("button");
 
@@ -730,7 +889,8 @@
       openEventModal(eventItem._sourceEvent || eventItem);
     });
 
-    return button;
+    applyCalendarColor(button, eventItem.color);
+    return withCompletionButton(button, eventItem);
 
   }
 
@@ -815,6 +975,7 @@
     recurringState.occurrence = eventItem?._rule ? eventItem : null;
     state.editingEventTimezone = eventItem?.timezone || getDisplayTimezone();
     elements.calendarEventForm.reset();
+    elements.calendarEventColor.value = eventItem?.color || 'mint';
     setFormMessage("");
 
     const owner = eventItem
@@ -926,6 +1087,7 @@
       elements.calendarEventCategory,
       elements.calendarEventReminder,
       elements.calendarEventNote,
+      elements.calendarEventColor,
     ];
 
     fields.forEach((field) => {
@@ -1039,6 +1201,7 @@
 
     const payload = {
       user_id: state.userId,
+      color: elements.calendarEventColor.value,
       event_date: eventDate,
       all_day: allDay,
       start_time: allDay ? null : startTime,
@@ -1342,6 +1505,7 @@
         if (exception?.cancelled) continue;
         result.push({
           ...rule, ...(exception || {}),
+          color: exception?.color || rule.color || 'mint',
           id: `recurring:${rule.id}:${key}`, user_id: rule.user_id,
           event_date: key, all_day: false,
           _rule: rule, _exception: exception || null,
@@ -1492,9 +1656,11 @@
     };
     const start = convert(event.start_time);
     const end = event.end_time ? convert(event.end_time) : null;
-    return { ...event, event_date: start.date, start_time: start.time,
+    return {
+      ...event, event_date: start.date, start_time: start.time,
       end_time: end?.time || null, timezone: targetZone,
-      _displayEndDate: end?.date, _sourceEvent: event };
+      _displayEndDate: end?.date, _sourceEvent: event
+    };
   }
 
   function recurringIconButton(label, kind, action) {
@@ -1510,9 +1676,11 @@
     };
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
-    for (const [name, value] of Object.entries({viewBox: '0 0 24 24', fill: 'none',
+    for (const [name, value] of Object.entries({
+      viewBox: '0 0 24 24', fill: 'none',
       stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round',
-      'stroke-linejoin': 'round', 'aria-hidden': 'true'})) svg.setAttribute(name, value);
+      'stroke-linejoin': 'round', 'aria-hidden': 'true'
+    })) svg.setAttribute(name, value);
     for (const d of paths[kind]) {
       const path = document.createElementNS(ns, 'path');
       path.setAttribute('d', d); svg.append(path);
@@ -1545,6 +1713,7 @@
       const today = todayInZone(rule.timezone);
       const ended = rule.ends_on && rule.ends_on < today;
       const card = uiNode('article', null, `recurring-card owner-${owner}`);
+      applyCalendarColor(card, rule.color);
       card.append(uiNode('h3', rule.title));
       const weekdays = [...new Set(rule.weekdays.map(Number))].sort((a, b) => a - b)
         .map(day => day === 7 ? 'CN' : `T${day + 1}`).join(', ');
@@ -1610,6 +1779,7 @@
     elements.recurringTo.value = rule?.ends_on || '';
     elements.recurringReminder.value = rule?.reminder_minutes == null ? '' : String(rule.reminder_minutes);
     elements.recurringNote.value = rule?.note || '';
+    elements.recurringColor.value = rule?.color || 'mint';
     form.querySelectorAll('[name="recurringWeekday"]').forEach(input => {
       input.checked = (rule?.weekdays || [1, 2, 3, 4, 5]).map(Number).includes(Number(input.value));
     });
@@ -1635,6 +1805,7 @@
     const payload = {
       title: elements.recurringTitle.value.trim(), note: elements.recurringNote.value.trim(),
       category: elements.recurringCategory.value,
+      color: elements.recurringColor.value,
       start_time: elements.recurringStartTime.value, end_time: elements.recurringEndTime.value,
       timezone: elements.recurringTimezone.value, weekdays,
       interval_weeks: Number(elements.recurringInterval.value),
@@ -1652,7 +1823,7 @@
     elements.calendarRecurringMessage.textContent = '';
     try {
       const result = rule
-        ? await database.rpc('fubao_save_recurring_future', {
+        ? await database.rpc('fubao_save_recurring_colored', {
           p_rule_id: rule.id, p_expected_updated_at: rule.updated_at,
           p_from: from, p_changes: payload,
         })
@@ -1716,6 +1887,10 @@
     const payload = {
       rule_id: item._rule.id, user_id: state.userId,
       occurrence_date: item.event_date, cancelled, title,
+      color: cancelled
+        ? item.color || 'mint'
+        : elements.calendarEventColor.value,
+      is_completed: item.is_completed === true,
       start_time: start, end_time: end, timezone: item.timezone,
       note: cancelled ? item.note || '' : elements.calendarEventNote.value.trim(),
       category: cancelled ? item.category : elements.calendarEventCategory.value,
