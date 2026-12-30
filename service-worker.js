@@ -1,4 +1,4 @@
-const CACHE_NAME = "fubao-20261230230405";
+const CACHE_NAME = "fubao-20261230230547";
 
 const APP_FILES = [
     "./",
