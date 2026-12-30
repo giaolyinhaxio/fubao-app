@@ -1,4 +1,4 @@
-const CACHE_NAME = "fubao-v50";
+const CACHE_NAME = "fubao-v20261230-layout2";
 
 const APP_FILES = [
     "./",

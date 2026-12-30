@@ -18,7 +18,7 @@
 
   <link rel="stylesheet" href="assets/css/style.css?v=65">
 
-  <link rel="stylesheet" href="assets/css/calendar-recurring.css?v=1">
+  <link rel="stylesheet" href="assets/css/calendar-recurring.css?v=2">
 
   <link rel="icon" type="image/svg+xml" href="assets/icons/bear-favicon.svg?v=2">
 </head>
@@ -165,7 +165,6 @@
 
       <form id="calendarEventForm">
         <input id="calendarEventId" type="hidden">
-        <p id="calendarOccurrenceNotice" hidden></p>
         <button id="calendarEditSeriesButton" type="button" data-recurring-action hidden>Sửa lịch lặp từ ngày
           này</button>
         <button id="calendarRestoreOccurrenceButton" type="button" data-recurring-action hidden>Khôi phục theo lịch cố
@@ -277,6 +276,11 @@
 
   </div>
 
+  <nav class="calendar-page-tools" aria-label="Thao tác nhanh">
+    <button id="calendarReloadPage" type="button" aria-label="Tải lại trang" title="Tải lại trang">↻</button>
+    <button id="calendarScrollTop" type="button" aria-label="Cuộn lên đầu trang" title="Lên đầu trang">↑</button>
+  </nav>
+
   <dialog id="calendarRecurringDialog" aria-labelledby="calendarRecurringTitle">
     <header class="recurring-header">
       <h2 id="calendarRecurringTitle">Lịch cố định</h2>
@@ -324,7 +328,7 @@
           <option value="1">Hằng tuần</option>
           <option value="2">Mỗi 2 tuần</option>
         </select></label>
-      <label>Múi giờ<select id="recurringTimezone">
+      <label>Múi giờ theo Cài đặt<select id="recurringTimezone" disabled>
           <option value="Asia/Ho_Chi_Minh">Việt Nam (UTC+7)</option>
           <option value="Asia/Tokyo">Nhật Bản (UTC+9)</option>
         </select></label>
@@ -360,9 +364,9 @@
 
   <script src="assets/js/core/pwa.js"></script>
 
-  <script src="assets/js/core/app.js?v=26"></script>
+  <script src="assets/js/core/app.js?v=27"></script>
 
-  <script src="assets/js/tioong/tioong-calendar.js?v=8"></script>
+  <script src="assets/js/tioong/tioong-calendar.js?v=9"></script>
 
 </body>
 

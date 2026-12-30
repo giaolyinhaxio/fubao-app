@@ -12,7 +12,8 @@ const JAPAN_TIMEZONE =
 let timezoneClockTimer = null;
 
 
-document.addEventListener("DOMContentLoaded", function () {
+document.addEventListener("DOMContentLoaded", async function () {
+    await window.fubaoTimezoneReady;
     ganSuKienCaiDatTrangChu();
     hienThiNgayTrangChu();
     hienThiNgayTrangDiquy();
@@ -30,16 +31,48 @@ window.addEventListener(
     }
 );
 
-function layMuiGioHienThi() {
-    const savedTimezone =
-        localStorage.getItem(
-            DISPLAY_TIMEZONE_STORAGE_KEY
-        );
+let fubaoTimezoneUserId = null;
+let fubaoCurrentTimezone = VIETNAM_TIMEZONE;
 
-    return savedTimezone === JAPAN_TIMEZONE
-        ? JAPAN_TIMEZONE
-        : VIETNAM_TIMEZONE;
+function layMuiGioHienThi() {
+    return fubaoCurrentTimezone;
 }
+
+async function khoiTaoMuiGioTaiKhoan() {
+    try {
+        const db = typeof supabaseClient !== "undefined"
+            ? supabaseClient : window.supabaseClient;
+        if (!db) return;
+        const { data, error } = await db.auth.getUser();
+        if (error || !data?.user) return;
+        fubaoTimezoneUserId = data.user.id;
+        let saved = null;
+        try {
+            saved = localStorage.getItem(
+                `${DISPLAY_TIMEZONE_STORAGE_KEY}:${fubaoTimezoneUserId}`
+            );
+        } catch (_) { /* Storage may be unavailable. */ }
+        if (saved === JAPAN_TIMEZONE || saved === VIETNAM_TIMEZONE) {
+            fubaoCurrentTimezone = saved;
+        } else {
+            const { data: member, error: memberError } = await db
+                .from("calendar_members").select("member_key")
+                .eq("user_id", fubaoTimezoneUserId).maybeSingle();
+            if (memberError) throw memberError;
+            fubaoCurrentTimezone = member?.member_key === "tioong"
+                ? JAPAN_TIMEZONE : VIETNAM_TIMEZONE;
+        }
+        // Compatibility for other existing pages; per-user value is authoritative.
+        try {
+            localStorage.setItem(DISPLAY_TIMEZONE_STORAGE_KEY, fubaoCurrentTimezone);
+        } catch (_) { /* Keep the in-memory preference. */ }
+    } catch (error) {
+        console.error("Không tải được múi giờ tài khoản:", error);
+    }
+}
+
+window.fubaoTimezoneReady = khoiTaoMuiGioTaiKhoan();
+window.fubaoGetTimezone = layMuiGioHienThi;
 
 
 function layTenMuiGio() {
@@ -351,10 +384,17 @@ function ganSuKienCaiDatTrangChu() {
                         ? JAPAN_TIMEZONE
                         : VIETNAM_TIMEZONE;
 
-                localStorage.setItem(
-                    DISPLAY_TIMEZONE_STORAGE_KEY,
-                    timezone
-                );
+                fubaoCurrentTimezone = timezone;
+                try {
+                    if (fubaoTimezoneUserId) {
+                        localStorage.setItem(
+                            `${DISPLAY_TIMEZONE_STORAGE_KEY}:${fubaoTimezoneUserId}`,
+                            timezone
+                        );
+                    }
+                    localStorage.setItem(DISPLAY_TIMEZONE_STORAGE_KEY, timezone);
+                } catch (_) { /* Keep the preference for this session. */ }
+                window.dispatchEvent(new Event("fubao-timezone-change"));
 
                 hienThiNgayTrangChu();
                 hienThiNgayTrangDiquy();
@@ -1446,3 +1486,15 @@ function updateLoveDays() {
 }
 
 updateLoveDays();
+window.addEventListener("storage", (event) => {
+    if (!fubaoTimezoneUserId || event.key !==
+        `${DISPLAY_TIMEZONE_STORAGE_KEY}:${fubaoTimezoneUserId}`) return;
+    if (event.newValue !== JAPAN_TIMEZONE && event.newValue !== VIETNAM_TIMEZONE) return;
+    fubaoCurrentTimezone = event.newValue;
+    const select = document.getElementById("displayTimezoneSelect");
+    if (select) select.value = fubaoCurrentTimezone;
+    hienThiNgayTrangChu();
+    hienThiNgayTrangDiquy();
+    taoLichDiquyHomNay();
+    window.dispatchEvent(new Event("fubao-timezone-change"));
+});

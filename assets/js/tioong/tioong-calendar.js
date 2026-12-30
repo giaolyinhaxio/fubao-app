@@ -42,8 +42,11 @@
   document.addEventListener("DOMContentLoaded", initializeCalendar);
 
   async function initializeCalendar() {
+    await window.fubaoTimezoneReady;
+    state.selectedDate = getTodayKey();
     collectElements();
     bindEvents();
+    bindCalendarPageTools();
 
     const selectedDate = dateFromKey(state.selectedDate);
 
@@ -880,7 +883,6 @@
     syncWorkShift();
 
     const occurrence = recurringState.occurrence;
-    elements.calendarOccurrenceNotice.hidden = !occurrence;
     elements.calendarEditSeriesButton.hidden = !occurrence || state.eventReadOnly ||
       occurrence.event_date < todayInZone(occurrence.timezone);
     elements.calendarRestoreOccurrenceButton.hidden = !occurrence?._exception || state.eventReadOnly;
@@ -889,8 +891,6 @@
     elements.calendarEventAllDay.disabled = state.eventReadOnly || Boolean(occurrence);
     elements.calendarEventAllDay.closest('label').hidden = Boolean(occurrence);
     if (occurrence) {
-      elements.calendarOccurrenceNotice.textContent =
-        `Lịch cố định · ${occurrence.timezone === 'Asia/Tokyo' ? 'Giờ Nhật Bản' : 'Giờ Việt Nam'}. Lưu bên dưới chỉ thay đổi ngày ${occurrence.event_date}.`;
       elements.calendarEventModalTitle.textContent = state.eventReadOnly ? 'Chi tiết lịch' : 'Sửa riêng ngày này';
     }
 
@@ -1283,7 +1283,7 @@
     'calendarRecurringSave', 'recurringTitle', 'recurringShift', 'recurringStartTime',
     'recurringEndTime', 'recurringCategory', 'recurringReminder', 'recurringInterval',
     'recurringTimezone', 'recurringFrom', 'recurringFromLabel', 'recurringTo', 'recurringNote',
-    'calendarOccurrenceNotice', 'calendarEditSeriesButton', 'calendarRestoreOccurrenceButton',
+    'calendarEditSeriesButton', 'calendarRestoreOccurrenceButton',
   ];
 
   async function readAllRows(queryFactory) {
@@ -1514,9 +1514,9 @@
     elements.calendarRecurringListView.hidden = true;
     form.hidden = false;
     elements.calendarRecurringTitle.textContent = rule ? 'Sửa lịch cố định' : 'Thêm lịch cố định';
-    const timezone = rule?.timezone || getDisplayTimezone();
+    const timezone = getDisplayTimezone();
     const today = todayInZone(timezone);
-    const minFrom = rule ? [rule.starts_on, today].sort().at(-1) : today;
+    const minFrom = rule ? [rule.starts_on, today, todayInZone(rule.timezone)].sort().at(-1) : today;
     elements.recurringFrom.min = minFrom;
     elements.recurringFrom.max = rule?.ends_on || '';
     elements.recurringFrom.value = from && from >= minFrom ? from : minFrom;
@@ -1660,13 +1660,20 @@
   }
 
   function getDisplayTimezone() {
-    const saved =
-      localStorage.getItem(TIMEZONE_KEY);
+    if (typeof window.fubaoGetTimezone === "function") {
+      return window.fubaoGetTimezone();
+    }
+    return DEFAULT_TIMEZONE;
+  }
 
-    return saved === "Asia/Tokyo"
-      ? saved
-      : DEFAULT_TIMEZONE;
-
+  function bindCalendarPageTools() {
+    const reload = document.getElementById("calendarReloadPage");
+    const top = document.getElementById("calendarScrollTop");
+    reload.addEventListener("click", () => window.location.reload());
+    top.addEventListener("click", () => window.scrollTo({
+      top: 0,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    }));
   }
 
   function getTodayKey() {
