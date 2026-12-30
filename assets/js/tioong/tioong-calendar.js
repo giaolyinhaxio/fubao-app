@@ -85,6 +85,7 @@
         "Không thể xác định tài khoản lịch."
       );
     }
+
   }
 
   async function loadCalendarMembers() {
@@ -121,6 +122,7 @@
         "Chưa xác định đủ hai thành viên."
       );
     }
+
   }
 
   function collectElements() {
@@ -156,7 +158,10 @@
       "calendarEventFormMessage",
       "calendarDeleteEventButton",
       "calendarSaveEventButton",
+      "calendarEventShift",
     ];
+
+    ids.push(...recurringIds);
 
     ids.forEach((id) => {
       elements[id] = document.getElementById(id);
@@ -169,9 +174,30 @@
     elements.closeModalButtons = document.querySelectorAll(
       "[data-calendar-close-modal]"
     );
+
   }
 
   function bindEvents() {
+    bindRecurringEvents();
+
+    elements.calendarEventShift.addEventListener(
+      "change",
+      applyWorkShift
+    );
+
+    [
+      elements.calendarEventStartTime,
+      elements.calendarEventEndTime,
+    ].forEach((field) => {
+      field.addEventListener("input", syncWorkShift);
+    });
+
+    [
+      elements.calendarEventCategory,
+      elements.calendarEventAllDay,
+    ].forEach((field) => {
+      field.addEventListener("change", syncWorkShift);
+    });
 
     elements.calendarOwnerSelect.addEventListener(
       "change",
@@ -309,6 +335,7 @@
         closeEventModal();
       }
     });
+
   }
 
   function updateCalendarOwnerUI() {
@@ -328,74 +355,53 @@
 
     elements.calendarOwnerSelect.disabled =
       false;
+    elements.calendarRecurringButton.disabled = false;
 
     elements.calendarAddEventButton.hidden =
       owner !== "poquy" &&
       owner !== state.memberKey;
+
   }
 
   async function refreshCalendar() {
-    if (
-      !state.userId ||
-      !state.calendarOwner
-    ) {
-      return;
-    }
-
+    if (!state.userId || !state.calendarOwner) return;
     const requestId = ++state.requestId;
-
+    const { startKey, endKey } = getVisibleRange();
+    const ownerIds = selectedOwnerIds();
     setCalendarLoading(true);
-
     state.events = [];
     renderCalendar();
-
-    const { startKey, endKey } =
-      getVisibleRange();
-
-    const ownerIds =
-      state.calendarOwner === "poquy"
-        ? [
-          state.members.tioong,
-          state.members.diquy,
-        ]
-        : [
-          state.members[state.calendarOwner],
-        ];
-
-    const { data, error } = await database
-      .from("tioong_events")
-      .select("*")
-      .in("user_id", ownerIds)
-      .gte("event_date", startKey)
-      .lte("event_date", endKey)
-      .order("event_date", {
-        ascending: true,
-      })
-      .order("start_time", {
-        ascending: true,
-        nullsFirst: true,
-      });
-
-    if (requestId !== state.requestId) {
-      return;
-    }
-
-    setCalendarLoading(false);
-
-    if (error) {
+    elements.calendarRecurrenceStatus.hidden = true;
+    try {
+      const [events, rules, exceptions] = await Promise.all([
+        readAllRows(() => database.from('tioong_events').select('*')
+          .in('user_id', ownerIds).gte('event_date', startKey).lte('event_date', endKey)
+          .order('event_date').order('start_time', { nullsFirst: true }).order('id')),
+        readAllRows(() => database.from('calendar_recurring_rules').select('*')
+          .in('user_id', ownerIds).lte('starts_on', endKey)
+          .or(`ends_on.is.null,ends_on.gte.${startKey}`).order('id')),
+        readAllRows(() => database.from('calendar_recurring_exceptions').select('*')
+          .in('user_id', ownerIds).gte('occurrence_date', startKey).lte('occurrence_date', endKey)
+          .order('occurrence_date').order('rule_id')),
+      ]);
+      if (requestId !== state.requestId) return;
+      state.events = [...events, ...expandRecurring(rules, exceptions, startKey, endKey)]
+        .sort((a, b) => a.event_date.localeCompare(b.event_date) ||
+          Number(b.all_day) - Number(a.all_day) ||
+          (a.start_time || '').localeCompare(b.start_time || '') ||
+          a.title.localeCompare(b.title));
+      elements.calendarEmptyState.querySelector('h3').textContent = 'Ngày này chưa có lịch';
+      elements.calendarEmptyState.querySelector('p').textContent = 'Nhấn “Thêm lịch” để tạo lịch mới.';
+      renderCalendar();
+    } catch (error) {
+      if (requestId !== state.requestId) return;
       console.error(error);
-
-      showPageError(
-        error.message ||
-        "Không thể tải thời gian biểu."
-      );
-
-      return;
+      elements.calendarRecurrenceStatus.textContent = error.message || 'Không tải được lịch. Hãy tải lại trang.';
+      elements.calendarRecurrenceStatus.hidden = false;
+      showPageError(error.message || 'Không tải được lịch.');
+    } finally {
+      if (requestId === state.requestId) setCalendarLoading(false);
     }
-
-    state.events = data || [];
-
-    renderCalendar();
   }
 
   function getVisibleRange() {
@@ -414,6 +420,7 @@
       startKey: keyFromDate(firstCell),
       endKey: keyFromDate(addDays(firstCell, 41)),
     };
+
   }
 
   function renderCalendar() {
@@ -426,6 +433,7 @@
     }
 
     renderSelectedDay();
+
   }
 
   function updateViewButtons() {
@@ -441,6 +449,7 @@
 
     elements.calendarWeekView.hidden =
       state.view !== "week";
+
   }
 
   function updatePeriodLabel() {
@@ -459,6 +468,7 @@
     elements.calendarPeriodLabel.textContent =
       `${formatShortDate(state.currentWeekStart)} – ` +
       `${formatShortDate(endDate, true)}`;
+
   }
 
   function getEventOwner(eventItem) {
@@ -477,6 +487,7 @@
     }
 
     return "unknown";
+
   }
 
   function renderMonthView() {
@@ -540,6 +551,7 @@
 
       elements.calendarMonthGrid.appendChild(button);
     }
+
   }
 
   function renderWeekView() {
@@ -598,6 +610,7 @@
       day.appendChild(eventContainer);
       elements.calendarWeekList.appendChild(day);
     }
+
   }
 
   function selectDate(dateKey) {
@@ -631,6 +644,7 @@
     }
 
     renderCalendar();
+
   }
 
   function renderSelectedDay() {
@@ -653,6 +667,7 @@
         createEventCard(eventItem, false)
       );
     });
+
   }
 
   function createEventCard(eventItem, compact) {
@@ -695,6 +710,10 @@
         ? `${ownerName} · ${categoryName}`
         : categoryName;
 
+    if (eventItem._rule) category.textContent += ' · Lịch cố định';
+    if (eventItem.timezone) {
+      category.textContent += eventItem.timezone === 'Asia/Tokyo' ? ' · Giờ Nhật' : ' · Giờ VN';
+    }
     button.append(time, title, category);
 
     button.addEventListener("click", () => {
@@ -702,9 +721,89 @@
     });
 
     return button;
+
+  }
+
+  const WORK_SHIFTS = {
+    morning: {
+      title: "Ca sáng",
+      start: "07:00",
+      end: "16:00",
+    },
+    midday: {
+      title: "Ca trưa",
+      start: "09:00",
+      end: "18:00",
+    },
+    evening: {
+      title: "Ca tối",
+      start: "13:00",
+      end: "21:00",
+    },
+  };
+
+  function applyWorkShift() {
+    if (state.eventReadOnly) {
+      return;
+    }
+
+    const shift =
+      WORK_SHIFTS[elements.calendarEventShift.value];
+
+    // Chọn Tùy chỉnh: giữ nguyên nội dung đang nhập.
+    if (!shift) {
+      return;
+    }
+
+    const titleField = elements.calendarEventTitle;
+    const currentTitle = titleField.value.trim();
+
+    const isShiftTitle = Object.values(WORK_SHIFTS)
+      .some((item) => item.title === currentTitle);
+
+    // Giữ tên người dùng đã nhập; chỉ đổi tên ca tự động.
+    if (!currentTitle || isShiftTitle) {
+      titleField.value = shift.title;
+    }
+
+    elements.calendarEventAllDay.checked = false;
+    elements.calendarEventStartTime.value = shift.start;
+    elements.calendarEventEndTime.value = shift.end;
+    elements.calendarEventCategory.value = "work";
+
+    updateTimeFields();
+
+  }
+
+  function syncWorkShift() {
+    const isWork =
+      elements.calendarEventCategory.value === "work";
+
+    const allDay =
+      elements.calendarEventAllDay.checked;
+
+    const start =
+      elements.calendarEventStartTime.value;
+
+    const end =
+      elements.calendarEventEndTime.value;
+
+    const matchedShift = Object.entries(WORK_SHIFTS)
+      .find(([, shift]) =>
+        isWork &&
+        !allDay &&
+        shift.start === start &&
+        shift.end === end
+      );
+
+    elements.calendarEventShift.value =
+      matchedShift ? matchedShift[0] : "";
+
   }
 
   function openEventModal(eventItem = null) {
+    recurringState.occurrence = eventItem?._rule ? eventItem : null;
+    state.editingEventTimezone = eventItem?.timezone || getDisplayTimezone();
     elements.calendarEventForm.reset();
     setFormMessage("");
 
@@ -778,6 +877,22 @@
     }
 
     updateEventFormPermissions();
+    syncWorkShift();
+
+    const occurrence = recurringState.occurrence;
+    elements.calendarOccurrenceNotice.hidden = !occurrence;
+    elements.calendarEditSeriesButton.hidden = !occurrence || state.eventReadOnly ||
+      occurrence.event_date < todayInZone(occurrence.timezone);
+    elements.calendarRestoreOccurrenceButton.hidden = !occurrence?._exception || state.eventReadOnly;
+    elements.calendarDeleteEventButton.textContent = occurrence ? 'Bỏ riêng ngày này' : 'Xóa lịch';
+    elements.calendarEventDate.disabled = state.eventReadOnly || Boolean(occurrence);
+    elements.calendarEventAllDay.disabled = state.eventReadOnly || Boolean(occurrence);
+    elements.calendarEventAllDay.closest('label').hidden = Boolean(occurrence);
+    if (occurrence) {
+      elements.calendarOccurrenceNotice.textContent =
+        `Lịch cố định · ${occurrence.timezone === 'Asia/Tokyo' ? 'Giờ Nhật Bản' : 'Giờ Việt Nam'}. Lưu bên dưới chỉ thay đổi ngày ${occurrence.event_date}.`;
+      elements.calendarEventModalTitle.textContent = state.eventReadOnly ? 'Chi tiết lịch' : 'Sửa riêng ngày này';
+    }
 
     elements.calendarEventModal.hidden = false;
 
@@ -788,12 +903,14 @@
     window.setTimeout(() => {
       elements.calendarEventTitle.focus();
     }, 50);
+
   }
 
   function updateEventFormPermissions() {
     const readOnly = state.eventReadOnly;
 
     const fields = [
+      elements.calendarEventShift,
       elements.calendarEventTitle,
       elements.calendarEventDate,
       elements.calendarEventAllDay,
@@ -818,9 +935,11 @@
       !elements.calendarEventId.value;
 
     updateTimeFields();
+
   }
 
   function closeEventModal() {
+    if (recurringState.saving) return;
     elements.calendarEventModal.hidden = true;
 
     document.body.classList.remove(
@@ -828,6 +947,7 @@
     );
 
     setFormMessage("");
+
   }
 
   function updateTimeFields() {
@@ -847,10 +967,15 @@
 
     elements.calendarEventEndTime.disabled =
       disabled;
+
   }
 
   async function saveEvent(event) {
     event.preventDefault();
+    if (recurringState.occurrence) {
+      await saveOccurrence();
+      return;
+    }
 
     if (
       state.eventReadOnly ||
@@ -912,7 +1037,7 @@
       start_time: allDay ? null : startTime,
       end_time:
         allDay || !endTime ? null : endTime,
-      timezone: getDisplayTimezone(),
+      timezone: state.editingEventTimezone || getDisplayTimezone(),
       title,
       note:
         elements.calendarEventNote.value.trim() ||
@@ -972,9 +1097,17 @@
 
     closeEventModal();
     await refreshCalendar();
+
   }
 
   async function deleteEvent() {
+    if (recurringState.occurrence) {
+      if (state.eventReadOnly || recurringState.saving) return;
+      if (window.confirm('Bỏ riêng ngày này? Các ngày khác vẫn giữ nguyên.')) {
+        await saveOccurrence(true);
+      }
+      return;
+    }
     if (
       state.eventReadOnly ||
       !state.memberKey
@@ -1020,6 +1153,7 @@
 
     closeEventModal();
     await refreshCalendar();
+
   }
 
   function eventsForDate(dateKey) {
@@ -1029,11 +1163,14 @@
   }
 
   function setSaving(saving) {
-    elements.calendarSaveEventButton.disabled =
-      saving;
+    elements.calendarSaveEventButton.disabled = saving;
+    elements.calendarDeleteEventButton.disabled = saving;
+    elements.calendarRestoreOccurrenceButton.disabled = saving;
+    elements.calendarEditSeriesButton.disabled = saving;
 
     elements.calendarSaveEventButton.textContent =
       saving ? "Đang lưu..." : "Lưu lịch";
+
   }
 
   function setCalendarLoading(loading) {
@@ -1051,6 +1188,7 @@
       "error",
       isError
     );
+
   }
 
   function showPageError(message) {
@@ -1064,6 +1202,7 @@
     elements.calendarEmptyState
       .querySelector("p")
       .textContent = message;
+
   }
 
   function formatEventTime(eventItem) {
@@ -1071,6 +1210,7 @@
     const end = shortTime(eventItem.end_time);
 
     return end ? `${start}–${end}` : start;
+
   }
 
   function shortTime(value) {
@@ -1093,6 +1233,7 @@
 
     return text.charAt(0).toUpperCase() +
       text.slice(1);
+
   }
 
   function formatWeekDay(date) {
@@ -1108,6 +1249,7 @@
 
     return text.charAt(0).toUpperCase() +
       text.slice(1);
+
   }
 
   function formatShortDate(
@@ -1127,6 +1269,396 @@
     ).format(date);
   }
 
+  // Lịch cố định: ngày và giờ luôn theo múi giờ lưu trên lịch.
+  const recurringState = {
+    rules: [], exceptions: [], editingRule: null,
+    occurrence: null, saving: false, listRequest: 0,
+  };
+  const recurringIds = [
+    'calendarRecurringButton', 'calendarRecurrenceStatus', 'calendarRecurringDialog',
+    'calendarRecurringClose', 'calendarRecurringTitle', 'calendarRecurringListView',
+    'calendarRecurringOwner', 'calendarRecurringAdd', 'calendarRecurringReload',
+    'calendarRecurringList', 'calendarRecurringListMessage', 'calendarRecurringForm',
+    'calendarRecurringEditHint', 'calendarRecurringMessage', 'calendarRecurringBack',
+    'calendarRecurringSave', 'recurringTitle', 'recurringShift', 'recurringStartTime',
+    'recurringEndTime', 'recurringCategory', 'recurringReminder', 'recurringInterval',
+    'recurringTimezone', 'recurringFrom', 'recurringFromLabel', 'recurringTo', 'recurringNote',
+    'calendarOccurrenceNotice', 'calendarEditSeriesButton', 'calendarRestoreOccurrenceButton',
+  ];
+
+  async function readAllRows(queryFactory) {
+    const rows = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await queryFactory().range(offset, offset + 499);
+      if (error) throw error;
+      rows.push(...(data || []));
+      if (!data || data.length < 500) return rows;
+    }
+  }
+
+  function selectedOwnerIds() {
+    return state.calendarOwner === 'poquy'
+      ? [state.members.tioong, state.members.diquy]
+      : [state.members[state.calendarOwner]];
+  }
+
+  function todayInZone(timezone) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date()).map(part => [part.type, part.value]));
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  }
+
+  function ruleOccursOn(rule, dateKey) {
+    if (!rule.enabled || dateKey < rule.starts_on ||
+      (rule.ends_on && dateKey > rule.ends_on)) return false;
+    const date = dateFromKey(dateKey);
+    const weekday = date.getUTCDay() || 7;
+    const weeks = Math.round((startOfWeek(date) -
+      startOfWeek(dateFromKey(rule.starts_on))) / 604800000);
+    return rule.weekdays.map(Number).includes(weekday) &&
+      weeks % Number(rule.interval_weeks) === 0;
+  }
+
+  function expandRecurring(rules, exceptions, startKey, endKey) {
+    const lookup = new Map(exceptions.map(item =>
+      [`${item.rule_id}:${item.occurrence_date}`, item]));
+    const result = [];
+    for (const rule of rules) {
+      for (let date = dateFromKey(startKey); keyFromDate(date) <= endKey;
+        date = addDays(date, 1)) {
+        const key = keyFromDate(date);
+        if (!ruleOccursOn(rule, key)) continue;
+        const exception = lookup.get(`${rule.id}:${key}`);
+        if (exception?.cancelled) continue;
+        result.push({
+          ...rule, ...(exception || {}),
+          id: `recurring:${rule.id}:${key}`, user_id: rule.user_id,
+          event_date: key, all_day: false,
+          _rule: rule, _exception: exception || null,
+        });
+      }
+    }
+    return result;
+  }
+
+  function bindRecurringEvents() {
+    elements.calendarRecurringButton.addEventListener('click', openRecurringList);
+    elements.calendarRecurringClose.addEventListener('click', () => {
+      if (!recurringState.saving) elements.calendarRecurringDialog.close();
+    });
+    elements.calendarRecurringDialog.addEventListener('cancel', event => {
+      if (recurringState.saving) event.preventDefault();
+    });
+    elements.calendarRecurringDialog.addEventListener('close', () => {
+      document.body.classList.remove('calendar-modal-open');
+      elements.calendarRecurringButton.focus();
+    });
+    elements.calendarRecurringAdd.addEventListener('click', () => openRecurringEditor());
+    elements.calendarRecurringReload.addEventListener('click', loadRecurringList);
+    elements.calendarRecurringBack.addEventListener('click', () => {
+      if (!recurringState.saving) showRecurringList();
+    });
+    elements.calendarRecurringForm.addEventListener('submit', saveRecurringRule);
+    elements.recurringShift.addEventListener('change', () => {
+      const shift = WORK_SHIFTS[elements.recurringShift.value];
+      if (!shift) return;
+      const title = elements.recurringTitle.value.trim();
+      if (!title || Object.values(WORK_SHIFTS).some(item => item.title === title)) {
+        elements.recurringTitle.value = shift.title;
+      }
+      elements.recurringStartTime.value = shift.start;
+      elements.recurringEndTime.value = shift.end;
+      elements.recurringCategory.value = 'work';
+    });
+    ['recurringStartTime', 'recurringEndTime', 'recurringCategory'].forEach(id => {
+      elements[id].addEventListener('input', syncRecurringShift);
+      elements[id].addEventListener('change', syncRecurringShift);
+    });
+    elements.calendarEditSeriesButton.addEventListener('click', () => {
+      const occurrence = recurringState.occurrence;
+      if (!occurrence || occurrence.user_id !== state.userId) return;
+      const from = occurrence.event_date;
+      closeEventModal();
+      elements.calendarRecurringDialog.showModal();
+      document.body.classList.add('calendar-modal-open');
+      openRecurringEditor(occurrence._rule, from);
+    });
+    elements.calendarRestoreOccurrenceButton.addEventListener('click', async () => {
+      const item = recurringState.occurrence;
+      if (!item || item.user_id !== state.userId || recurringState.saving) return;
+      if (!window.confirm('Khôi phục ngày này theo lịch cố định?')) return;
+      try {
+        recurringState.saving = true;
+        setSaving(true);
+        await deleteException(item._rule.id, item.event_date);
+        recurringState.saving = false;
+        closeEventModal();
+        await refreshCalendar();
+      } catch (error) {
+        setFormMessage(error.message || 'Không thể khôi phục lịch.', true);
+      } finally {
+        recurringState.saving = false;
+        setSaving(false);
+      }
+    });
+  }
+
+  function syncRecurringShift() {
+    const match = Object.entries(WORK_SHIFTS).find(([, shift]) =>
+      elements.recurringCategory.value === 'work' &&
+      elements.recurringStartTime.value === shift.start &&
+      elements.recurringEndTime.value === shift.end);
+    elements.recurringShift.value = match ? match[0] : '';
+  }
+
+  function showRecurringList() {
+    elements.calendarRecurringForm.hidden = true;
+    elements.calendarRecurringListView.hidden = false;
+    elements.calendarRecurringTitle.textContent = 'Lịch cố định';
+  }
+
+  function openRecurringList() {
+    if (!state.memberKey) return;
+    showRecurringList();
+    if (!elements.calendarRecurringDialog.open) elements.calendarRecurringDialog.showModal();
+    document.body.classList.add('calendar-modal-open');
+    loadRecurringList();
+  }
+
+  async function loadRecurringList() {
+    const request = ++recurringState.listRequest;
+    const ids = selectedOwnerIds();
+    elements.calendarRecurringOwner.textContent =
+      `${CALENDAR_OWNER_NAMES[state.calendarOwner]} · Chỉ chủ lịch được chỉnh sửa.`;
+    elements.calendarRecurringAdd.hidden =
+      state.calendarOwner !== 'poquy' && state.calendarOwner !== state.memberKey;
+    elements.calendarRecurringList.replaceChildren();
+    elements.calendarRecurringListMessage.textContent = 'Đang tải…';
+    try {
+      const [rules, exceptions] = await Promise.all([
+        readAllRows(() => database.from('calendar_recurring_rules').select('*')
+          .in('user_id', ids).order('starts_on').order('id')),
+        readAllRows(() => database.from('calendar_recurring_exceptions').select('*')
+          .in('user_id', ids).order('occurrence_date').order('rule_id')),
+      ]);
+      if (request !== recurringState.listRequest) return;
+      recurringState.rules = rules;
+      recurringState.exceptions = exceptions;
+      elements.calendarRecurringListMessage.textContent = rules.length ? '' : 'Chưa có lịch cố định.';
+      renderRecurringList();
+    } catch (error) {
+      if (request === recurringState.listRequest) {
+        elements.calendarRecurringListMessage.textContent = error.message || 'Không tải được lịch cố định.';
+      }
+    }
+  }
+
+  function uiNode(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function actionButton(label, action) {
+    const button = uiNode('button', label);
+    button.type = 'button';
+    button.addEventListener('click', action);
+    return button;
+  }
+
+  function renderRecurringList() {
+    elements.calendarRecurringList.replaceChildren();
+    for (const rule of recurringState.rules) {
+      const owner = getEventOwner(rule);
+      const canEdit = rule.user_id === state.userId;
+      const today = todayInZone(rule.timezone);
+      const ended = rule.ends_on && rule.ends_on < today;
+      const card = uiNode('article', null, `recurring-card owner-${owner}`);
+      card.append(uiNode('h3', rule.title));
+      const weekdays = [...new Set(rule.weekdays.map(Number))].sort((a, b) => a - b)
+        .map(day => day === 7 ? 'CN' : `T${day + 1}`).join(', ');
+      card.append(uiNode('p', `${CALENDAR_OWNER_NAMES[owner]} · ${shortTime(rule.start_time)}–${shortTime(rule.end_time)}`));
+      card.append(uiNode('p', `${weekdays} · ${rule.interval_weeks === 2 ? 'Mỗi 2 tuần' : 'Hằng tuần'}`));
+      card.append(uiNode('p', `${rule.starts_on} → ${rule.ends_on || 'Không giới hạn'} · ${rule.timezone === 'Asia/Tokyo' ? 'Giờ Nhật' : 'Giờ Việt Nam'}`));
+      card.append(uiNode('p', `${ended ? 'Đã kết thúc' : rule.enabled ? 'Đang bật' : 'Tạm dừng'} · ${rule.reminder_minutes == null ? 'Không nhắc' : rule.reminder_minutes === 0 ? 'Nhắc đúng giờ' : `Nhắc trước ${rule.reminder_minutes} phút`}`));
+      if (canEdit && !ended) {
+        const actions = uiNode('div', null, 'recurring-actions');
+        actions.append(actionButton('Sửa từ ngày…', () => openRecurringEditor(rule)));
+        actions.append(actionButton(rule.enabled ? 'Tạm dừng' : 'Bật lại', () => toggleRecurringRule(rule)));
+        card.append(actions);
+      }
+      const overrides = recurringState.exceptions.filter(item => item.rule_id === rule.id);
+      if (overrides.length) {
+        const details = uiNode('details');
+        details.append(uiNode('summary', `Ngày đã thay đổi (${overrides.length})`));
+        overrides.forEach(item => {
+          const row = uiNode('div', null, 'recurring-exception');
+          row.append(uiNode('p', `${item.occurrence_date} · ${item.cancelled ? 'Đã bỏ ngày này' : `${shortTime(item.start_time)}–${shortTime(item.end_time)} · ${item.title}`}`));
+          if (canEdit) row.append(actionButton('Khôi phục ngày này', () => restoreFromList(item)));
+          details.append(row);
+        });
+        card.append(details);
+      }
+      elements.calendarRecurringList.append(card);
+    }
+  }
+
+  function openRecurringEditor(rule = null, from = null) {
+    if (!state.memberKey || (rule && rule.user_id !== state.userId)) return;
+    recurringState.editingRule = rule;
+    const form = elements.calendarRecurringForm;
+    form.reset();
+    elements.calendarRecurringMessage.textContent = '';
+    elements.calendarRecurringListView.hidden = true;
+    form.hidden = false;
+    elements.calendarRecurringTitle.textContent = rule ? 'Sửa lịch cố định' : 'Thêm lịch cố định';
+    const timezone = rule?.timezone || getDisplayTimezone();
+    const today = todayInZone(timezone);
+    const minFrom = rule ? [rule.starts_on, today].sort().at(-1) : today;
+    elements.recurringFrom.min = minFrom;
+    elements.recurringFrom.max = rule?.ends_on || '';
+    elements.recurringFrom.value = from && from >= minFrom ? from : minFrom;
+    elements.recurringFromLabel.textContent = rule ? 'Thay đổi từ ngày' : 'Bắt đầu áp dụng';
+    elements.calendarRecurringEditHint.textContent = rule
+      ? 'Các ngày trước mốc này giữ nguyên. Ngoại lệ đã đặt được giữ lại; chu kỳ 2 tuần tính lại từ tuần của mốc mới.'
+      : `Lịch thuộc ${CALENDAR_OWNER_NAMES[state.memberKey]}. Chọn các ngày cần lặp.`;
+    elements.recurringTitle.value = rule?.title || '';
+    elements.recurringStartTime.value = shortTime(rule?.start_time) || '07:00';
+    elements.recurringEndTime.value = shortTime(rule?.end_time) || '16:00';
+    elements.recurringCategory.value = rule?.category || 'work';
+    elements.recurringTimezone.value = timezone;
+    elements.recurringInterval.value = String(rule?.interval_weeks || 1);
+    elements.recurringTo.value = rule?.ends_on || '';
+    elements.recurringReminder.value = rule?.reminder_minutes == null ? '' : String(rule.reminder_minutes);
+    elements.recurringNote.value = rule?.note || '';
+    form.querySelectorAll('[name="recurringWeekday"]').forEach(input => {
+      input.checked = (rule?.weekdays || [1, 2, 3, 4, 5]).map(Number).includes(Number(input.value));
+    });
+    syncRecurringShift();
+    elements.recurringTitle.focus();
+  }
+
+  function setRecurringBusy(busy) {
+    recurringState.saving = busy;
+    elements.calendarRecurringSave.disabled = busy;
+    elements.calendarRecurringBack.disabled = busy;
+    elements.calendarRecurringClose.disabled = busy;
+    elements.calendarRecurringSave.textContent = busy ? 'Đang lưu…' : 'Lưu lịch cố định';
+  }
+
+  async function saveRecurringRule(event) {
+    event.preventDefault();
+    if (recurringState.saving || !state.memberKey) return;
+    const rule = recurringState.editingRule;
+    if (rule && rule.user_id !== state.userId) return;
+    const weekdays = [...elements.calendarRecurringForm.querySelectorAll('[name="recurringWeekday"]:checked')]
+      .map(input => Number(input.value));
+    const payload = {
+      title: elements.recurringTitle.value.trim(), note: elements.recurringNote.value.trim(),
+      category: elements.recurringCategory.value,
+      start_time: elements.recurringStartTime.value, end_time: elements.recurringEndTime.value,
+      timezone: elements.recurringTimezone.value, weekdays,
+      interval_weeks: Number(elements.recurringInterval.value),
+      ends_on: elements.recurringTo.value || null,
+      reminder_minutes: elements.recurringReminder.value === '' ? null : Number(elements.recurringReminder.value),
+    };
+    const from = elements.recurringFrom.value;
+    if (!payload.title || !weekdays.length || !from || !payload.start_time ||
+      !payload.end_time || payload.end_time <= payload.start_time ||
+      (payload.ends_on && payload.ends_on < from)) {
+      elements.calendarRecurringMessage.textContent = 'Nhập tên, chọn ít nhất một thứ, ngày hợp lệ và giờ kết thúc sau giờ bắt đầu.';
+      return;
+    }
+    setRecurringBusy(true);
+    elements.calendarRecurringMessage.textContent = '';
+    try {
+      const result = rule
+        ? await database.rpc('fubao_save_recurring_future', {
+          p_rule_id: rule.id, p_expected_updated_at: rule.updated_at,
+          p_from: from, p_changes: payload,
+        })
+        : await database.from('calendar_recurring_rules').insert({
+          ...payload, user_id: state.userId, starts_on: from,
+        });
+      if (result.error) throw result.error;
+      showRecurringList();
+      await Promise.all([loadRecurringList(), refreshCalendar()]);
+    } catch (error) {
+      elements.calendarRecurringMessage.textContent = error.message || 'Không lưu được lịch cố định.';
+    } finally { setRecurringBusy(false); }
+  }
+
+  async function toggleRecurringRule(rule) {
+    if (rule.user_id !== state.userId || recurringState.saving) return;
+    const message = rule.enabled
+      ? 'Tạm dừng lịch này? Lịch sẽ ẩn khỏi lịch tháng/tuần và ngừng nhắc cho đến khi bật lại.'
+      : 'Bật lại lịch cố định này?';
+    if (!window.confirm(message)) return;
+    setRecurringBusy(true);
+    try {
+      const { data, error } = await database.from('calendar_recurring_rules')
+        .update({ enabled: !rule.enabled, updated_at: new Date().toISOString() })
+        .eq('id', rule.id).eq('user_id', state.userId).eq('updated_at', rule.updated_at)
+        .select('id');
+      if (error) throw error;
+      if (!data?.length) throw new Error('Lịch đã thay đổi. Hãy tải lại danh sách.');
+      await Promise.all([loadRecurringList(), refreshCalendar()]);
+    } catch (error) { elements.calendarRecurringListMessage.textContent = error.message; }
+    finally { setRecurringBusy(false); }
+  }
+
+  async function deleteException(ruleId, dateKey) {
+    const { error } = await database.from('calendar_recurring_exceptions').delete()
+      .eq('rule_id', ruleId).eq('occurrence_date', dateKey).eq('user_id', state.userId);
+    if (error) throw error;
+  }
+
+  async function restoreFromList(item) {
+    if (item.user_id !== state.userId || recurringState.saving) return;
+    if (!window.confirm(`Khôi phục lịch ngày ${item.occurrence_date}?`)) return;
+    setRecurringBusy(true);
+    try {
+      await deleteException(item.rule_id, item.occurrence_date);
+      await Promise.all([loadRecurringList(), refreshCalendar()]);
+    } catch (error) { elements.calendarRecurringListMessage.textContent = error.message; }
+    finally { setRecurringBusy(false); }
+  }
+
+  async function saveOccurrence(cancelled = false) {
+    const item = recurringState.occurrence;
+    if (!item || item.user_id !== state.userId || recurringState.saving) return;
+    const title = cancelled ? item.title : elements.calendarEventTitle.value.trim();
+    const start = cancelled ? shortTime(item.start_time) : elements.calendarEventStartTime.value;
+    const end = cancelled ? shortTime(item.end_time) : elements.calendarEventEndTime.value;
+    if (!title || !start || !end || end <= start) {
+      setFormMessage('Nhập tên và giờ kết thúc sau giờ bắt đầu.', true);
+      return;
+    }
+    const payload = {
+      rule_id: item._rule.id, user_id: state.userId,
+      occurrence_date: item.event_date, cancelled, title,
+      start_time: start, end_time: end, timezone: item.timezone,
+      note: cancelled ? item.note || '' : elements.calendarEventNote.value.trim(),
+      category: cancelled ? item.category : elements.calendarEventCategory.value,
+      reminder_minutes: cancelled ? item.reminder_minutes :
+        elements.calendarEventReminder.value === '' ? null : Number(elements.calendarEventReminder.value),
+      updated_at: new Date().toISOString(),
+    };
+    recurringState.saving = true;
+    setSaving(true);
+    try {
+      const { error } = await database.from('calendar_recurring_exceptions')
+        .upsert(payload, { onConflict: 'rule_id,occurrence_date' });
+      if (error) throw error;
+      recurringState.saving = false;
+      closeEventModal();
+      await refreshCalendar();
+    } catch (error) { setFormMessage(error.message || 'Không lưu được thay đổi.', true); }
+    finally { recurringState.saving = false; setSaving(false); }
+  }
+
   function getDisplayTimezone() {
     const saved =
       localStorage.getItem(TIMEZONE_KEY);
@@ -1134,6 +1666,7 @@
     return saved === "Asia/Tokyo"
       ? saved
       : DEFAULT_TIMEZONE;
+
   }
 
   function getTodayKey() {
@@ -1157,6 +1690,7 @@
     );
 
     return `${values.year}-${values.month}-${values.day}`;
+
   }
 
   function makeDate(year, monthIndex, day) {
@@ -1170,6 +1704,7 @@
       dateKey.split("-").map(Number);
 
     return makeDate(year, month - 1, day);
+
   }
 
   function keyFromDate(date) {
@@ -1184,6 +1719,7 @@
     ).padStart(2, "0");
 
     return `${year}-${month}-${day}`;
+
   }
 
   function addDays(date, numberOfDays) {
@@ -1203,5 +1739,6 @@
         : 1 - currentDay;
 
     return addDays(date, mondayOffset);
+
   }
 })();

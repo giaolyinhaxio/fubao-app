@@ -1,0 +1,323 @@
+/* Chỉ dùng cho trang thời gian biểu FuBao. */
+.tioong-calendar-page .calendar-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap
+}
+
+.calendar-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto
+}
+
+.calendar-fixed-button {
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid #e6ccd7;
+    border-radius: 12px;
+    background: #f8eaf1;
+    color: #805367;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer
+}
+
+.calendar-fixed-button:disabled {
+    opacity: .5;
+    cursor: default
+}
+
+.calendar-recurrence-status {
+    color: #a24460;
+    font-size: 14px;
+    line-height: 1.5
+}
+
+#calendarRecurringDialog {
+    box-sizing: border-box;
+    width: min(620px, calc(100vw - 24px));
+    max-height: 90dvh;
+    padding: 22px;
+    border: 1px solid #ecd5df;
+    border-radius: 24px;
+    background: #fffafc;
+    color: #513c45;
+    overflow: auto;
+    box-shadow: 0 16px 64px #40233733
+}
+
+#calendarRecurringDialog::backdrop {
+    background: #3d2b3366;
+    backdrop-filter: blur(4px)
+}
+
+#calendarRecurringDialog * {
+    box-sizing: border-box
+}
+
+#calendarRecurringDialog [hidden],
+.tioong-calendar-page [data-recurring-action][hidden],
+#calendarOccurrenceNotice[hidden] {
+    display: none !important
+}
+
+.recurring-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px
+}
+
+.recurring-header h2 {
+    margin: 0;
+    font-size: 23px
+}
+
+.recurring-close {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border: 0;
+    border-radius: 50%;
+    background: #f2e4eb;
+    font-size: 26px;
+    color: #805367;
+    cursor: pointer
+}
+
+.recurring-toolbar,
+.recurring-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 12px 0
+}
+
+#calendarRecurringDialog button:not(.recurring-close) {
+    min-height: 44px;
+    padding: 9px 13px;
+    border: 1px solid #e4cbd6;
+    border-radius: 12px;
+    background: #f6e8ef;
+    color: #795063;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer
+}
+
+#calendarRecurringDialog button.primary {
+    background: #c9799c;
+    color: white;
+    border-color: #c9799c
+}
+
+#calendarRecurringDialog button:disabled {
+    opacity: .5;
+    cursor: default
+}
+
+#calendarRecurringDialog button:focus-visible {
+    outline: 2px solid #936c86;
+    outline-offset: 3px
+}
+
+.recurring-card {
+    padding: 14px;
+    margin: 12px 0;
+    border: 1px solid #ead3de;
+    border-left: 4px solid #7eaf96;
+    border-radius: 15px;
+    background: white;
+    overflow-wrap: anywhere
+}
+
+.recurring-card.owner-diquy {
+    border-left-color: #d17b9f
+}
+
+.recurring-card h3 {
+    margin: 0 0 8px;
+    font-size: 17px
+}
+
+.recurring-card p,
+.recurring-hint {
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 6px 0;
+    color: #806575
+}
+
+.recurring-card details {
+    margin-top: 10px
+}
+
+.recurring-card summary {
+    cursor: pointer;
+    font-size: 14px;
+    min-height: 32px
+}
+
+.recurring-exception {
+    padding: 8px 0;
+    border-top: 1px solid #f0e4e9
+}
+
+#calendarRecurringForm {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px
+}
+
+#calendarRecurringForm .full {
+    grid-column: 1/-1
+}
+
+#calendarRecurringForm label {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 650
+}
+
+#calendarRecurringForm input:not([type=checkbox]),
+#calendarRecurringForm select,
+#calendarRecurringForm textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 10px;
+    border: 1px solid #e6ccd7;
+    border-radius: 12px;
+    background: white;
+    color: #513c45;
+    font: inherit;
+    font-size: 16px
+}
+
+#calendarRecurringForm textarea {
+    min-height: 80px;
+    resize: vertical
+}
+
+#calendarRecurringForm fieldset {
+    margin: 0;
+    padding: 12px;
+    border: 1px solid #ead3de;
+    border-radius: 12px;
+    min-width: 0
+}
+
+.recurring-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px
+}
+
+#calendarRecurringForm .recurring-weekdays label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 0;
+    background: #f8edf2;
+    border-radius: 8px;
+    font-size: 13px
+}
+
+.recurring-weekdays input {
+    width: 18px;
+    height: 18px;
+    accent-color: #c9799c
+}
+
+#calendarRecurringMessage {
+    grid-column: 1/-1;
+    white-space: pre-wrap;
+    font-size: 14px;
+    color: #a24460;
+    margin: 0
+}
+
+#calendarRecurringMessage:empty {
+    display: none
+}
+
+#calendarOccurrenceNotice {
+    padding: 10px;
+    border-radius: 12px;
+    background: #edf5f0;
+    font-size: 13px;
+    line-height: 1.5
+}
+
+#calendarEventForm button[data-recurring-action] {
+    min-height: 44px;
+    padding: 10px;
+    border: 1px solid #dcc9d3;
+    border-radius: 12px;
+    background: #f3e9ef;
+    color: #795063;
+    font: inherit;
+    cursor: pointer;
+    grid-column: 1/-1
+}
+
+@media(max-width:480px) {
+    #calendarRecurringDialog {
+        padding: 16px;
+        max-height: 92dvh
+    }
+
+    #calendarRecurringForm {
+        grid-template-columns: minmax(0, 1fr)
+    }
+
+    .calendar-header-actions {
+        gap: 6px
+    }
+
+    .calendar-fixed-button {
+        padding: 8px;
+        font-size: 13px
+    }
+
+    .calendar-header-actions #calendarOwnerSelect {
+        width: 100px;
+        min-width: 0
+    }
+}
+
+#calendarEventForm [hidden] {
+    display: none !important
+}
+
+#calendarEventModal .calendar-event-modal-content {
+    box-sizing: border-box;
+    width: min(100%, 560px) !important;
+    max-width: 560px !important;
+    overflow: auto
+}
+
+@media(min-width:768px) {
+    #calendarEventModal {
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 24px !important
+    }
+
+    #calendarEventModal .calendar-event-modal-content {
+        max-width: min(560px, calc(100vw - 48px)) !important;
+        max-height: 90dvh !important;
+        border-radius: 26px !important
+    }
+}

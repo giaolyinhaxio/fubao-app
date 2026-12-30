@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+
 <html lang="vi">
 
 <head>
@@ -15,7 +16,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="FuBao">
 
-  <link rel="stylesheet" href="assets/css/style.css?v=64">
+  <link rel="stylesheet" href="assets/css/style.css?v=65">
+
+  <link rel="stylesheet" href="assets/css/calendar-recurring.css?v=1">
 
   <link rel="icon" type="image/svg+xml" href="assets/icons/bear-favicon.svg?v=2">
 </head>
@@ -31,11 +34,14 @@
         FuBao
       </a>
 
-      <select id="calendarOwnerSelect" class="calendar-owner-select" aria-label="Chọn thời gian biểu" disabled>
-        <option value="tioong">TiOong</option>
-        <option value="diquy">DiQuy</option>
-        <option value="poquy">PoQuy</option>
-      </select>
+      <div class="calendar-header-actions">
+        <button id="calendarRecurringButton" class="calendar-fixed-button" type="button" disabled>Lịch cố định</button>
+        <select id="calendarOwnerSelect" class="calendar-owner-select" aria-label="Chọn thời gian biểu" disabled>
+          <option value="tioong">TiOong</option>
+          <option value="diquy">DiQuy</option>
+          <option value="poquy">PoQuy</option>
+        </select>
+      </div>
 
     </header>
 
@@ -85,6 +91,8 @@
       </div>
     </section>
 
+    <p id="calendarRecurrenceStatus" class="calendar-recurrence-status" role="status" hidden></p>
+
     <!-- Lịch tháng -->
     <section id="calendarMonthView" class="calendar-month-view">
       <div class="calendar-weekday-row">
@@ -129,9 +137,11 @@
         <p>Nhấn “Thêm lịch” để tạo ghi chú mới.</p>
       </div>
     </section>
+
   </div>
 
   <!-- Cửa sổ thêm và sửa lịch -->
+
   <div id="calendarEventModal" class="calendar-event-modal" hidden>
     <div class="calendar-event-modal-backdrop" data-calendar-close-modal></div>
 
@@ -155,6 +165,11 @@
 
       <form id="calendarEventForm">
         <input id="calendarEventId" type="hidden">
+        <p id="calendarOccurrenceNotice" hidden></p>
+        <button id="calendarEditSeriesButton" type="button" data-recurring-action hidden>Sửa lịch lặp từ ngày
+          này</button>
+        <button id="calendarRestoreOccurrenceButton" type="button" data-recurring-action hidden>Khôi phục theo lịch cố
+          định</button>
 
         <div class="calendar-form-field">
           <label for="calendarEventOwner">
@@ -177,6 +192,17 @@
           <span>Ngày</span>
 
           <input id="calendarEventDate" type="date" required>
+        </label>
+
+        <label class="calendar-form-field">
+          <span>Ca làm việc</span>
+
+          <select id="calendarEventShift">
+            <option value="">Tùy chỉnh</option>
+            <option value="morning">Ca sáng · 07:00–16:00</option>
+            <option value="midday">Ca trưa · 09:00–18:00</option>
+            <option value="evening">Ca tối · 13:00–21:00</option>
+          </select>
         </label>
 
         <label class="calendar-checkbox-field">
@@ -216,6 +242,7 @@
 
           <select id="calendarEventReminder">
             <option value="">Không thông báo</option>
+            <option value="0">Đúng giờ</option>
             <option value="5">5 phút</option>
             <option value="10">10 phút</option>
             <option value="15">15 phút</option>
@@ -247,14 +274,96 @@
         </div>
       </form>
     </section>
+
   </div>
 
+  <dialog id="calendarRecurringDialog" aria-labelledby="calendarRecurringTitle">
+    <header class="recurring-header">
+      <h2 id="calendarRecurringTitle">Lịch cố định</h2>
+      <button type="button" id="calendarRecurringClose" class="recurring-close" aria-label="Đóng">×</button>
+    </header>
+    <section id="calendarRecurringListView">
+      <p id="calendarRecurringOwner" class="recurring-hint"></p>
+      <div class="recurring-toolbar">
+        <button type="button" id="calendarRecurringAdd" class="primary">+ Thêm lịch cố định</button>
+        <button type="button" id="calendarRecurringReload">Tải lại</button>
+      </div>
+      <p id="calendarRecurringListMessage" role="status" class="recurring-hint"></p>
+      <div id="calendarRecurringList"></div>
+    </section>
+    <form id="calendarRecurringForm" hidden>
+      <p id="calendarRecurringEditHint" class="full recurring-hint"></p>
+      <label class="full">Tên lịch<input id="recurringTitle" maxlength="120" required></label>
+      <label class="full">Ca làm việc
+        <select id="recurringShift">
+          <option value="">Tùy chỉnh</option>
+          <option value="morning">Ca sáng · 07:00–16:00</option>
+          <option value="midday">Ca trưa · 09:00–18:00</option>
+          <option value="evening">Ca tối · 13:00–21:00</option>
+        </select>
+      </label>
+      <label>Bắt đầu<input id="recurringStartTime" type="time" required></label>
+      <label>Kết thúc<input id="recurringEndTime" type="time" required></label>
+      <label>Phân loại<select id="recurringCategory">
+          <option value="work">Công việc</option>
+          <option value="study">Học tập</option>
+          <option value="catechism">Giáo lý</option>
+          <option value="personal">Cá nhân</option>
+          <option value="event">Sự kiện</option>
+        </select></label>
+      <label>Nhắc trước<select id="recurringReminder">
+          <option value="">Không thông báo</option>
+          <option value="0">Đúng giờ</option>
+          <option value="5">5 phút</option>
+          <option value="10">10 phút</option>
+          <option value="15">15 phút</option>
+          <option value="30">30 phút</option>
+          <option value="60">1 giờ</option>
+        </select></label>
+      <label>Lặp lại<select id="recurringInterval">
+          <option value="1">Hằng tuần</option>
+          <option value="2">Mỗi 2 tuần</option>
+        </select></label>
+      <label>Múi giờ<select id="recurringTimezone">
+          <option value="Asia/Ho_Chi_Minh">Việt Nam (UTC+7)</option>
+          <option value="Asia/Tokyo">Nhật Bản (UTC+9)</option>
+        </select></label>
+      <fieldset class="full">
+        <legend>Ngày trong tuần</legend>
+        <div class="recurring-weekdays"><label><span>T2</span><input type="checkbox" name="recurringWeekday"
+              value="1"></label><label><span>T3</span><input type="checkbox" name="recurringWeekday"
+              value="2"></label><label><span>T4</span><input type="checkbox" name="recurringWeekday"
+              value="3"></label><label><span>T5</span><input type="checkbox" name="recurringWeekday"
+              value="4"></label><label><span>T6</span><input type="checkbox" name="recurringWeekday"
+              value="5"></label><label><span>T7</span><input type="checkbox" name="recurringWeekday"
+              value="6"></label><label><span>CN</span><input type="checkbox" name="recurringWeekday" value="7"></label>
+        </div>
+      </fieldset>
+      <label><span id="recurringFromLabel">Bắt đầu áp dụng</span><input id="recurringFrom" type="date" required></label>
+      <label>Kết thúc (không bắt buộc)<input id="recurringTo" type="date"></label>
+      <p class="full recurring-hint">Tuần bắt đầu từ Thứ Hai. Với “Mỗi 2 tuần”, tuần chứa ngày bắt đầu áp dụng là tuần
+        đầu của chu kỳ.</p>
+      <label class="full">Ghi chú<textarea id="recurringNote" rows="3" maxlength="500"></textarea></label>
+      <p id="calendarRecurringMessage" role="status"></p>
+      <div class="full recurring-actions">
+        <button type="button" id="calendarRecurringBack">Quay lại</button>
+        <button type="submit" id="calendarRecurringSave" class="primary">Lưu lịch cố định</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <script src="assets/js/core/supabase-config.js"></script>
+
   <script src="assets/js/core/auth-guard.js"></script>
+
   <script src="assets/js/core/pwa.js"></script>
+
   <script src="assets/js/core/app.js?v=26"></script>
-  <script src="assets/js/tioong/tioong-calendar.js?v=6"></script>
+
+  <script src="assets/js/tioong/tioong-calendar.js?v=8"></script>
+
 </body>
 
 </html>
