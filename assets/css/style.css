@@ -9606,8 +9606,7 @@ body.modal-open {
 
 /* Công tắc thông báo */
 
-.notification-settings-group
-.notification-toggle-button {
+.notification-settings-group .notification-toggle-button {
     position: relative;
 
     display: inline-block;
@@ -9636,8 +9635,7 @@ body.modal-open {
 
 /* Nút tròn */
 
-.notification-settings-group
-.notification-toggle-button::after {
+.notification-settings-group .notification-toggle-button::after {
     content: "";
 
     position: absolute;
@@ -9661,27 +9659,23 @@ body.modal-open {
 
 /* Trạng thái bật */
 
-.notification-settings-group
-.notification-toggle-button[data-enabled="true"] {
+.notification-settings-group .notification-toggle-button[data-enabled="true"] {
     background: #83b59e;
 }
 
-.notification-settings-group
-.notification-toggle-button[data-enabled="true"]::after {
+.notification-settings-group .notification-toggle-button[data-enabled="true"]::after {
     transform: translateX(22px);
 }
 
 
 /* Trạng thái đang xử lý */
 
-.notification-settings-group
-.notification-toggle-button:disabled {
+.notification-settings-group .notification-toggle-button:disabled {
     opacity: 0.55;
     cursor: not-allowed;
 }
 
-.notification-settings-group
-.notification-toggle-button:focus-visible {
+.notification-settings-group .notification-toggle-button:focus-visible {
     outline: 2px solid #83b59e;
     outline-offset: 3px;
 }
@@ -9689,8 +9683,7 @@ body.modal-open {
 
 /* Nút gửi thông báo thử */
 
-.notification-settings-group
-.test-notification-button {
+.notification-settings-group .test-notification-button {
     display: block;
 
     width: 100%;
@@ -9712,8 +9705,7 @@ body.modal-open {
 
 /* Trạng thái thông báo */
 
-.notification-settings-group
-.notification-status {
+.notification-settings-group .notification-status {
     margin-top: 12px;
 
     font-size: 12px;
@@ -9722,7 +9714,192 @@ body.modal-open {
     color: #759685;
 }
 
-.notification-settings-group
-.notification-status.error {
+.notification-settings-group .notification-status.error {
     color: #c94d70;
+}
+
+/* ========================================
+   FUBAO — GIAO DIỆN DÙNG CHUNG
+======================================== */
+
+/* Tiêu đề chính của các trang */
+html body h1 {
+    width: 100%;
+    text-align: center !important;
+    text-transform: uppercase;
+}
+
+/* Ẩn dòng giới thiệu và ô người thực hiện.
+   Giữ ô trong HTML vì JavaScript vẫn dùng giá trị. */
+.fubao-brand-caption,
+.calendar-heading-label,
+.calendar-event-modal-label,
+#calendarEventForm .calendar-form-field:has(#calendarEventOwner) {
+    display: none !important;
+}
+
+/* Vùng cuộn của popup */
+html body :is(#calendarEventModal .calendar-event-modal-content,
+    #calendarRecurringDialog,
+    .fubao-popup) {
+    box-sizing: border-box;
+    max-height: 90dvh !important;
+    padding: 0 20px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    scroll-padding-block: 120px 140px;
+    background: #fffafc;
+}
+
+.fubao-popup> :is(.modal-handle,
+    .task-modal-handle,
+    .calendar-event-modal-handle) {
+    display: none !important;
+}
+
+/* Đầu popup luôn nằm trên cùng khi cuộn */
+html body .fubao-popup .fubao-popup-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 6px;
+
+    margin: 0 0 16px !important;
+    padding: 12px 0;
+    background: #fffafc;
+    border-bottom: 1px solid #f0dfe7;
+}
+
+/* Hai bên chừa khoảng bằng nhau để tiêu đề căn giữa */
+html body .fubao-popup-header> :is(div, h2) {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    text-align: center;
+}
+
+html body .fubao-popup-header h2 {
+    margin: 0 !important;
+    font-size: clamp(18px, 4.5vw, 24px) !important;
+    line-height: 1.3 !important;
+    text-align: center !important;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+/* Nút đóng ở góc phải */
+html body .fubao-popup-header>button {
+    position: static !important;
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+
+    display: grid;
+    place-items: center;
+
+    width: 44px !important;
+    height: 44px !important;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+}
+
+/* Chỉ popup cuộn, tránh tạo thêm vùng cuộn trong form */
+html body .fubao-popup>form {
+    overflow: visible !important;
+}
+
+/* Hàng nút luôn nằm dưới cùng khi cuộn */
+html body .fubao-popup .fubao-popup-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 9;
+
+    grid-column: 1 / -1;
+    flex-shrink: 0;
+
+    margin: 12px 0 0 !important;
+    padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+
+    background: #fffafc;
+    border-top: 1px solid #f0dfe7;
+}
+
+html body .fubao-popup-footer>button {
+    min-height: 44px;
+}
+
+.fubao-popup-footer>#saveStudySlotButton {
+    width: 100%;
+    margin: 0;
+}
+
+html body .fubao-popup> :last-child {
+    margin-bottom: 16px;
+}
+
+/* Hai nút thao tác trên mọi trang */
+#fubaoPageTools {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    z-index: 80;
+
+    display: grid;
+    gap: 8px;
+}
+
+#fubaoPageTools button {
+    display: grid;
+    place-items: center;
+
+    width: 44px;
+    height: 44px;
+    padding: 0;
+
+    border: 1px solid #e7cbd7;
+    border-radius: 50%;
+    background: #fffafc;
+    color: #a25e7d;
+    box-shadow: 0 4px 14px #6e40541a;
+
+    font-size: 25px;
+    cursor: pointer;
+}
+
+#fubaoPageTools button:focus-visible {
+    outline: 3px solid #b77394;
+    outline-offset: 3px;
+}
+
+/* Khi mở popup, ẩn hai nút để không che nội dung */
+body:has(:is(dialog[open],
+        .modal-overlay.open,
+        .poqy-modal-overlay.open,
+        .calendar-event-modal:not([hidden]),
+        .task-modal:not([hidden]),
+        .edit-vocabulary-modal:not([hidden]),
+        .reading-form-modal:not([hidden]):not(.hidden),
+        #verbCsvModal:not([hidden]))) #fubaoPageTools {
+    display: none;
+}
+
+/* Chừa chỗ ở cuối trang */
+html body :is(.app-container, .poqy-shell) {
+    padding-bottom: 140px;
+}
+
+@media (max-width: 600px) {
+
+    html body :is(#calendarEventModal .calendar-event-modal-content,
+        #calendarRecurringDialog,
+        .fubao-popup) {
+        padding-inline: 16px !important;
+        max-height: 92dvh !important;
+    }
 }

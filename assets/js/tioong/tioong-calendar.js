@@ -47,7 +47,6 @@
     collectElements();
     setupCalendarColors();
     bindEvents();
-    bindCalendarPageTools();
     window.addEventListener('fubao-timezone-change', () => {
       if (state.userId) refreshCalendar();
     });
