@@ -47,6 +47,9 @@
     collectElements();
     bindEvents();
     bindCalendarPageTools();
+    window.addEventListener('fubao-timezone-change', () => {
+      if (state.userId) refreshCalendar();
+    });
 
     const selectedDate = dateFromKey(state.selectedDate);
 
@@ -370,6 +373,8 @@
     if (!state.userId || !state.calendarOwner) return;
     const requestId = ++state.requestId;
     const { startKey, endKey } = getVisibleRange();
+    const sourceStart = keyFromDate(addDays(dateFromKey(startKey), -1));
+    const sourceEnd = keyFromDate(addDays(dateFromKey(endKey), 1));
     const ownerIds = selectedOwnerIds();
     setCalendarLoading(true);
     state.events = [];
@@ -378,17 +383,19 @@
     try {
       const [events, rules, exceptions] = await Promise.all([
         readAllRows(() => database.from('tioong_events').select('*')
-          .in('user_id', ownerIds).gte('event_date', startKey).lte('event_date', endKey)
+          .in('user_id', ownerIds).gte('event_date', sourceStart).lte('event_date', sourceEnd)
           .order('event_date').order('start_time', { nullsFirst: true }).order('id')),
         readAllRows(() => database.from('calendar_recurring_rules').select('*')
-          .in('user_id', ownerIds).lte('starts_on', endKey)
-          .or(`ends_on.is.null,ends_on.gte.${startKey}`).order('id')),
+          .in('user_id', ownerIds).lte('starts_on', sourceEnd)
+          .or(`ends_on.is.null,ends_on.gte.${sourceStart}`).order('id')),
         readAllRows(() => database.from('calendar_recurring_exceptions').select('*')
-          .in('user_id', ownerIds).gte('occurrence_date', startKey).lte('occurrence_date', endKey)
+          .in('user_id', ownerIds).gte('occurrence_date', sourceStart).lte('occurrence_date', sourceEnd)
           .order('occurrence_date').order('rule_id')),
       ]);
       if (requestId !== state.requestId) return;
-      state.events = [...events, ...expandRecurring(rules, exceptions, startKey, endKey)]
+      state.events = [...events, ...expandRecurring(rules, exceptions, sourceStart, sourceEnd)]
+        .map(event => eventForDisplay(event))
+        .filter(event => event.event_date >= startKey && event.event_date <= endKey)
         .sort((a, b) => a.event_date.localeCompare(b.event_date) ||
           Number(b.all_day) - Number(a.all_day) ||
           (a.start_time || '').localeCompare(b.start_time || '') ||
@@ -720,7 +727,7 @@
     button.append(time, title, category);
 
     button.addEventListener("click", () => {
-      openEventModal(eventItem);
+      openEventModal(eventItem._sourceEvent || eventItem);
     });
 
     return button;
@@ -1209,7 +1216,9 @@
     const start = shortTime(eventItem.start_time);
     const end = shortTime(eventItem.end_time);
 
-    return end ? `${start}–${end}` : start;
+    const suffix = eventItem._displayEndDate && eventItem._displayEndDate !== eventItem.event_date
+      ? ' (+1 ngày)' : '';
+    return end ? `${start}–${end}${suffix}` : start;
 
   }
 
@@ -1468,6 +1477,66 @@
     return button;
   }
 
+
+  function eventForDisplay(event, targetZone = getDisplayTimezone()) {
+    if (event.all_day || !event.start_time) return event;
+    const sourceZone = event.timezone || DEFAULT_TIMEZONE;
+    const offset = sourceZone === 'Asia/Tokyo' ? '+09:00' : '+07:00';
+    const convert = time => {
+      const instant = new Date(`${event.event_date}T${String(time).slice(0, 8)}${offset}`);
+      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+        timeZone: targetZone, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(instant).map(part => [part.type, part.value]));
+      return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+    };
+    const start = convert(event.start_time);
+    const end = event.end_time ? convert(event.end_time) : null;
+    return { ...event, event_date: start.date, start_time: start.time,
+      end_time: end?.time || null, timezone: targetZone,
+      _displayEndDate: end?.date, _sourceEvent: event };
+  }
+
+  function recurringIconButton(label, kind, action) {
+    const button = actionButton('', action);
+    button.className = 'recurring-icon-button';
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    const paths = {
+      edit: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4Z'],
+      pause: ['M8 5v14', 'M16 5v14'],
+      play: ['m8 5 11 7-11 7Z'],
+      delete: ['M3 6h18', 'M9 6V3h6v3', 'm5 6 1 15h12l1-15', 'M10 10v7', 'M14 10v7'],
+    };
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    for (const [name, value] of Object.entries({viewBox: '0 0 24 24', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round',
+      'stroke-linejoin': 'round', 'aria-hidden': 'true'})) svg.setAttribute(name, value);
+    for (const d of paths[kind]) {
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', d); svg.append(path);
+    }
+    button.append(svg);
+    return button;
+  }
+
+  async function deleteRecurringRule(rule) {
+    if (rule.user_id !== state.userId || recurringState.saving) return;
+    if (!window.confirm(`Xóa lịch cố định “${rule.title}”?\nToàn bộ ngày thuộc mục này và các chỉnh sửa riêng sẽ bị xóa. Không thể hoàn tác.`)) return;
+    setRecurringBusy(true);
+    try {
+      const { data, error } = await database.from('calendar_recurring_rules')
+        .delete().eq('id', rule.id).eq('user_id', state.userId)
+        .eq('updated_at', rule.updated_at).select('id');
+      if (error) throw error;
+      if (!data?.length) throw new Error('Lịch đã thay đổi. Hãy tải lại danh sách rồi thử lại.');
+      await Promise.all([loadRecurringList(), refreshCalendar()]);
+    } catch (error) {
+      elements.calendarRecurringListMessage.textContent = error.message || 'Không xóa được lịch.';
+    } finally { setRecurringBusy(false); }
+  }
+
   function renderRecurringList() {
     elements.calendarRecurringList.replaceChildren();
     for (const rule of recurringState.rules) {
@@ -1481,13 +1550,21 @@
         .map(day => day === 7 ? 'CN' : `T${day + 1}`).join(', ');
       card.append(uiNode('p', `${CALENDAR_OWNER_NAMES[owner]} · ${shortTime(rule.start_time)}–${shortTime(rule.end_time)}`));
       card.append(uiNode('p', `${weekdays} · ${rule.interval_weeks === 2 ? 'Mỗi 2 tuần' : 'Hằng tuần'}`));
-      card.append(uiNode('p', `${rule.starts_on} → ${rule.ends_on || 'Không giới hạn'} · ${rule.timezone === 'Asia/Tokyo' ? 'Giờ Nhật' : 'Giờ Việt Nam'}`));
+      card.append(uiNode('p', `${rule.starts_on} → ${rule.ends_on || 'Không giới hạn'} · Giờ lưu: ${rule.timezone === 'Asia/Tokyo' ? 'Nhật' : 'Việt Nam'}`));
       card.append(uiNode('p', `${ended ? 'Đã kết thúc' : rule.enabled ? 'Đang bật' : 'Tạm dừng'} · ${rule.reminder_minutes == null ? 'Không nhắc' : rule.reminder_minutes === 0 ? 'Nhắc đúng giờ' : `Nhắc trước ${rule.reminder_minutes} phút`}`));
-      if (canEdit && !ended) {
-        const actions = uiNode('div', null, 'recurring-actions');
-        actions.append(actionButton('Sửa từ ngày…', () => openRecurringEditor(rule)));
-        actions.append(actionButton(rule.enabled ? 'Tạm dừng' : 'Bật lại', () => toggleRecurringRule(rule)));
+      if (canEdit) {
+        const actions = uiNode('div', null, 'recurring-icon-actions');
+        const edit = recurringIconButton('Sửa từ ngày…', 'edit', () => openRecurringEditor(rule));
+        const toggle = recurringIconButton(rule.enabled ? 'Tạm dừng' : 'Bật lại',
+          rule.enabled ? 'pause' : 'play', () => toggleRecurringRule(rule));
+        edit.disabled = ended || recurringState.saving;
+        toggle.disabled = ended || recurringState.saving;
+        const remove = recurringIconButton('Xóa lịch cố định', 'delete', () => deleteRecurringRule(rule));
+        remove.classList.add('recurring-delete');
+        remove.disabled = recurringState.saving;
+        actions.append(edit, toggle, remove);
         card.append(actions);
+        card.classList.add('has-icon-actions');
       }
       const overrides = recurringState.exceptions.filter(item => item.rule_id === rule.id);
       if (overrides.length) {

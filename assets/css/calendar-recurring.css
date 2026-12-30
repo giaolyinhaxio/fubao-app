@@ -324,17 +324,14 @@
         border-radius: 26px !important
     }
 }
-
 /* Equal controls, including native iOS date and time inputs. */
-#calendarRecurringForm>label {
+#calendarRecurringForm > label {
     align-content: start;
     grid-template-rows: auto 46px;
 }
-
-#calendarRecurringForm>label:has(textarea) {
+#calendarRecurringForm > label:has(textarea) {
     grid-template-rows: auto auto;
 }
-
 #calendarRecurringForm input:not([type="checkbox"]),
 #calendarRecurringForm select {
     display: block;
@@ -347,36 +344,30 @@
     margin: 0;
     line-height: normal;
 }
-
 #calendarRecurringForm input[type="date"],
 #calendarRecurringForm input[type="time"] {
     -webkit-appearance: none;
     appearance: none;
 }
-
 #calendarRecurringForm input::-webkit-date-and-time-value {
     text-align: left;
     min-height: 1.2em;
 }
-
 #calendarRecurringForm select:disabled {
     opacity: 1;
     color: #806575;
     -webkit-text-fill-color: #806575;
     background: #f8edf2;
 }
-
 @media (max-width: 767px) {
     #calendarRecurringForm {
         grid-template-columns: minmax(0, 1fr);
     }
-
-    #calendarRecurringForm>* {
+    #calendarRecurringForm > * {
         min-width: 0;
         grid-column: 1 / -1;
     }
 }
-
 .calendar-page-tools {
     position: fixed;
     right: max(14px, env(safe-area-inset-right));
@@ -386,7 +377,6 @@
     gap: 10px;
     z-index: 80;
 }
-
 .calendar-page-tools button {
     display: grid;
     place-items: center;
@@ -401,16 +391,46 @@
     font-size: 26px;
     cursor: pointer;
 }
-
 .calendar-page-tools button:focus-visible {
     outline: 3px solid #c9799c;
     outline-offset: 3px;
 }
-
 .calendar-modal-open .calendar-page-tools {
     display: none;
 }
-
 .tioong-calendar-page .app-container {
     padding-bottom: 140px;
+}
+
+/* Actions stay on the right without covering the schedule text. */
+#calendarRecurringDialog .recurring-card.has-icon-actions {
+    position: relative;
+    padding-right: 70px;
+    min-height: 174px;
+}
+#calendarRecurringDialog .recurring-icon-actions {
+    position: absolute;
+    top: 12px;
+    right: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+#calendarRecurringDialog button.recurring-icon-button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 12px;
+}
+#calendarRecurringDialog .recurring-icon-button svg {
+    width: 20px;
+    height: 20px;
+}
+#calendarRecurringDialog button.recurring-delete {
+    color: #b54761;
+    background: #fff0f3;
+    border-color: #efcdd6;
 }
