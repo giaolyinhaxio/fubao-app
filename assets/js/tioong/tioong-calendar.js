@@ -20,7 +20,7 @@
   const CALENDAR_OWNER_NAMES = {
     tioong: "TiOong",
     diquy: "DiQuy",
-    poquy: "PoQuy",
+    poquy: "PoQy",
   };
 
   const state = {
